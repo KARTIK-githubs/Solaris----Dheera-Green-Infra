@@ -1,14 +1,14 @@
 import 'dotenv/config';
 import express, { type ErrorRequestHandler } from 'express';
-import { requireSession, requireRole, limitAccountOperation } from './auth/access';
-import { authRouter } from './auth/routes';
-import { databaseUnavailable, isDatabaseUnavailable, isDbConnected } from './config/db';
-import { assessmentRouter } from './routes/assessmentRoutes';
-import { communityRouter } from './routes/communityRoutes';
-import { optimiserRouter } from './routes/optimiserRoutes';
-import { auditRouter } from './routes/auditRoutes';
-import { aiRouter } from './routes/aiRoutes';
-import { supportRouter } from './routes/supportRoutes';
+import { requireSession, requireRole, limitAccountOperation } from './auth/access.js';
+import { authRouter } from './auth/routes.js';
+import { databaseUnavailable, isDatabaseUnavailable, isDbConnected } from './config/db.js';
+import { assessmentRouter } from './routes/assessmentRoutes.js';
+import { communityRouter } from './routes/communityRoutes.js';
+import { optimiserRouter } from './routes/optimiserRoutes.js';
+import { auditRouter } from './routes/auditRoutes.js';
+import { aiRouter } from './routes/aiRoutes.js';
+import { supportRouter } from './routes/supportRoutes.js';
 
 export const app = express();
 app.disable('x-powered-by');
