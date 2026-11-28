@@ -1,11 +1,11 @@
 import { Router, type RequestHandler } from 'express';
-import { databaseUnavailable, ensureDbConnected } from '../config/db';
+import { databaseUnavailable, ensureDbConnected } from '../config/db.js';
 import {
   accountChanged, actor, clearSessionCookie, publicAccount,
   rateAllowed, requireSession, sessionId, startSession
-} from './access';
-import { Account, Session } from './models';
-import { hashPassword, verifyPassword } from './passwords';
+} from './access.js';
+import { Account, Session } from './models.js';
+import { hashPassword, verifyPassword } from './passwords.js';
 
 export const authRouter = Router();
 

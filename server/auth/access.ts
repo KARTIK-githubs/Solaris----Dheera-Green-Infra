@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Types } from 'mongoose';
 import type { CookieOptions, Request, RequestHandler, Response } from 'express';
-import { databaseUnavailable, ensureDbConnected } from '../config/db';
-import { Account, RateWindow, Session, type AccountRole } from './models';
+import { databaseUnavailable, ensureDbConnected } from '../config/db.js';
+import { Account, RateWindow, Session, type AccountRole } from './models.js';
 
 const cookieName = 'solaris_session';
 const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
