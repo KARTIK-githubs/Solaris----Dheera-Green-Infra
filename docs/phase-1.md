@@ -54,6 +54,27 @@ Existing assessments and support tickets without an owner are retained and omitt
 
 The database-name check is a safeguard against misconfiguration. Environment scope and a preview-only database user are required to confirm isolation.
 
+### Diagnosing a preview database outage
+
+Use the primary project's deployment-specific **Runtime Logs** after one fictional registration attempt. A Ready deployment or a successful public calculator check only confirms that the application can start. The database-dependent smoke tests require successful writes and reads.
+
+| Sanitized runtime category | Check |
+| --- | --- |
+| `missing_uri`, `preview_database_required`, `invalid_uri` | Confirm `MONGODB_URI` is scoped to the Phase 1 branch in Preview. Use the Atlas driver connection string and explicitly include `/solaris_phase1_preview` before its query parameters. |
+| `authentication_failed` | Confirm the preview-only SCRAM user is scoped to the intended cluster. Verify credentials using Atlas and, if needed, enter the replacement directly in Vercel. Encode reserved characters in the URI credentials exactly once. Atlas SCRAM authenticates against `admin`. Keep the application database in the path. |
+| `dns_srv_*`, `dns_txt_*`, `host_lookup_failed` | Compare the Atlas connection hostname with the stored configuration privately. Check SRV and TXT lookups from the deployment runtime. Use an Atlas-provided standard seed list if Atlas offers one and the runtime cannot resolve SRV. Preserve TLS and replica-set options. |
+| `network_timeout`, `network_refused`, `network_reset`, `tls_failed`, `connection_unavailable` | Verify cluster health, the project's IP access list, routing and TLS before adjusting timeouts. Keep TLS verification enabled and preserve existing applications' access. |
+
+Redeploy after an environment change. Keep connection strings, raw driver errors and credentials out of issue descriptions and logs. Atlas access-list entries are project-wide. Inventory each client before narrowing an existing broad rule, verify the replacement access path, and schedule the change separately. Prefer separate preview and production Atlas projects and restricted egress for production.
+
+## Production release and rollback
+
+1. Confirm the primary project's production branch and domain. Review duplicate project links in portfolios, documentation, callbacks and monitoring before disconnecting a project. Obtain approval before retirement or production changes.
+2. Provision a separate production database and database-scoped credentials in the Vercel Production environment. Set the exact trusted HTTPS origins and verify production and preview secrets have separate scopes. Keep production credentials and data outside preview and automated tests.
+3. Require a successful isolated preview smoke test for all three roles, persistence, session invalidation, rate limits and runtime logs. Confirm GitHub Actions is green on the merge candidate.
+4. Capture the current production deployment ID, commit and environment scope. Back up production before any data migration and rehearse the owner mapping and rollback on a copy. Confirm a restore path and deployed-version compatibility with any new writes.
+5. After approval, promote only the reviewed release and verify the public calculator and authorized production health using an agreed test workflow. On failure, restore the prior ready production deployment and verify the domain points to it. Revert code on the production branch if needed. Reversing a deployment does not reverse database changes. Use the documented migration rollback or backup recovery procedure where applicable.
+
 ## Before enabling real customer accounts
 
 Email ownership verification and secure password recovery are pending production requirements. Require verified addresses before customer onboarding, and use short-lived, single-use recovery tokens with session revocation after a reset. Keep the deployment restricted to test users until those controls are available.
