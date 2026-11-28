@@ -1,9 +1,9 @@
-import { actor, limitAccountOperation } from '../auth/access';
-import { numberInRange, onlyKeys } from '../validation';
+import { actor, limitAccountOperation } from '../auth/access.js';
+import { numberInRange, onlyKeys } from '../validation.js';
 import { Router, Request, Response, NextFunction } from 'express';
-import { Assessment } from '../models/Assessment';
-import { calculateSolarFeasibility, SOLAR_METRICS, ENGINEERING_ASSUMPTIONS } from '../../src/utils/solarCalculations';
-import { logAuditEvent } from '../services/auditService';
+import { Assessment } from '../models/Assessment.js';
+import { calculateSolarFeasibility, SOLAR_METRICS, ENGINEERING_ASSUMPTIONS } from '../../src/utils/solarCalculations.js';
+import { logAuditEvent } from '../services/auditService.js';
 
 export const assessmentRouter = Router();
 

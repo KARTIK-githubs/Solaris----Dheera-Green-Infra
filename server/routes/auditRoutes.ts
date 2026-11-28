@@ -1,5 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { AuditLog } from '../models/AuditLog';
+import { AuditLog } from '../models/AuditLog.js';
 
 export const auditRouter = Router();
 

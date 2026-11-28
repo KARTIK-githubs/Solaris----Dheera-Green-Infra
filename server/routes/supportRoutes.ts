@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import { actor, limitAccountOperation, requireRole } from '../auth/access';
-import { ServiceRequest, type IServiceRequest } from '../models/ServiceRequest';
-import { logAuditEvent } from '../services/auditService';
-import { onlyKeys, text } from '../validation';
+import { actor, limitAccountOperation, requireRole } from '../auth/access.js';
+import { ServiceRequest, type IServiceRequest } from '../models/ServiceRequest.js';
+import { logAuditEvent } from '../services/auditService.js';
+import { onlyKeys, text } from '../validation.js';
 
 export const supportRouter = Router();
 

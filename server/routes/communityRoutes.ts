@@ -1,10 +1,10 @@
-import { actor } from '../auth/access';
-import { onlyKeys, text } from '../validation';
+import { actor } from '../auth/access.js';
+import { onlyKeys, text } from '../validation.js';
 import { Router, Request, Response, NextFunction } from 'express';
-import { CommunityProject } from '../models/CommunityProject';
-import { CommunityMember } from '../models/CommunityMember';
-import { logAuditEvent } from '../services/auditService';
-import { INITIAL_COMMUNITY } from '../../src/data/mockData';
+import { CommunityProject } from '../models/CommunityProject.js';
+import { CommunityMember } from '../models/CommunityMember.js';
+import { logAuditEvent } from '../services/auditService.js';
+import { INITIAL_COMMUNITY } from '../../src/data/mockData.js';
 
 export const communityRouter = Router();
 

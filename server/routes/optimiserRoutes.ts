@@ -1,11 +1,11 @@
-import { actor, limitAccountOperation } from '../auth/access';
-import { numberInRange, onlyKeys } from '../validation';
+import { actor, limitAccountOperation } from '../auth/access.js';
+import { numberInRange, onlyKeys } from '../validation.js';
 import { Router, Request, Response, NextFunction } from 'express';
-import { OptimisationRun } from '../models/OptimisationRun';
-import { CommunityMember } from '../models/CommunityMember';
-import { runAffordabilityOptimiser } from '../../src/utils/optimiserEngine';
-import { logAuditEvent } from '../services/auditService';
-import { OptimisationParams, CommunityMember as MemberType } from '../../src/types';
+import { OptimisationRun } from '../models/OptimisationRun.js';
+import { CommunityMember } from '../models/CommunityMember.js';
+import { runAffordabilityOptimiser } from '../../src/utils/optimiserEngine.js';
+import { logAuditEvent } from '../services/auditService.js';
+import { OptimisationParams, CommunityMember as MemberType } from '../../src/types/index.js';
 
 export const optimiserRouter = Router();
 

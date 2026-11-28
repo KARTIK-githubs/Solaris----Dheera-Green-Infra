@@ -1,6 +1,6 @@
-import type { AccountRole } from '../auth/models';
-import { actor } from '../auth/access';
-import { numberInRange, onlyKeys, record, text } from '../validation';
+import type { AccountRole } from '../auth/models.js';
+import { actor } from '../auth/access.js';
+import { numberInRange, onlyKeys, record, text } from '../validation.js';
 import { Router, Request, Response } from 'express';
 
 export const aiRouter = Router();
