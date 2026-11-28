@@ -10,12 +10,42 @@ class DatabaseConfigurationError extends Error {
   }
 }
 
-function connectionFailure(error: unknown) {
+function connectionFailure(error: unknown, depth = 0): string {
   if (error instanceof DatabaseConfigurationError) return error.reason;
-  if (error instanceof mongoose.mongo.MongoParseError) return 'invalid_uri';
-  if (error instanceof mongoose.mongo.MongoServerError
+  const driver = mongoose.mongo;
+  if (error instanceof driver.MongoParseError) return 'invalid_uri';
+  if (!(error instanceof Error)) return 'connection_failed';
+
+  const { code, syscall } = error as NodeJS.ErrnoException;
+  if (syscall === 'querySrv' || syscall === 'queryTxt') {
+    const record = syscall === 'querySrv' ? 'srv' : 'txt';
+    if (code === 'ENOTFOUND' || code === 'ENODATA') return `dns_${record}_missing`;
+    if (code === 'ECONNREFUSED' || code === 'EREFUSED') return `dns_${record}_refused`;
+    if (code === 'ETIMEOUT' || code === 'ETIMEDOUT') return `dns_${record}_timeout`;
+    return `dns_${record}_failed`;
+  }
+  if (error instanceof driver.MongoServerError
     && (error.code === 18 || /authentication failed|bad auth/i.test(error.message))) {
     return 'authentication_failed';
+  }
+  if (depth < 3) {
+    if (error.cause instanceof Error) {
+      const cause = connectionFailure(error.cause, depth + 1);
+      if (cause !== 'connection_failed') return cause;
+    }
+    if (error instanceof driver.MongoServerSelectionError && error.reason) {
+      for (const server of error.reason.servers.values()) {
+        const cause = connectionFailure(server.error, depth + 1);
+        if (cause !== 'connection_failed') return cause;
+      }
+    }
+  }
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'host_lookup_failed';
+  if (code === 'ETIMEDOUT' || error instanceof driver.MongoNetworkTimeoutError) return 'network_timeout';
+  if (code === 'ECONNREFUSED') return 'network_refused';
+  if (code === 'ECONNRESET') return 'network_reset';
+  if (typeof code === 'string' && /^(?:ERR_TLS_|CERT_|UNABLE_TO_VERIFY_)/.test(code)) {
+    return 'tls_failed';
   }
   if (isDatabaseUnavailable(error)) return 'connection_unavailable';
   return 'connection_failed';
