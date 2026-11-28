@@ -4,6 +4,23 @@ import type { Response } from 'express';
 const DEFAULT_URI = 'mongodb://127.0.0.1:27017/solaris_dheera';
 let pendingConnection: Promise<typeof mongoose> | undefined;
 
+class DatabaseConfigurationError extends Error {
+  constructor(readonly reason: 'missing_uri' | 'preview_database_required', message: string) {
+    super(message);
+  }
+}
+
+function connectionFailure(error: unknown) {
+  if (error instanceof DatabaseConfigurationError) return error.reason;
+  if (error instanceof mongoose.mongo.MongoParseError) return 'invalid_uri';
+  if (error instanceof mongoose.mongo.MongoServerError
+    && (error.code === 18 || /authentication failed|bad auth/i.test(error.message))) {
+    return 'authentication_failed';
+  }
+  if (isDatabaseUnavailable(error)) return 'connection_unavailable';
+  return 'connection_failed';
+}
+
 export function databaseUnavailable(res: Response) {
   return res.status(503).json({ success: false, error: 'Database is temporarily unavailable.' });
 }
@@ -24,11 +41,13 @@ export async function connectDB(uri?: string): Promise<typeof mongoose> {
 
   const connectionUri = uri || process.env.MONGODB_URI ||
     (process.env.NODE_ENV === 'production' || process.env.VERCEL ? undefined : DEFAULT_URI);
-  if (!connectionUri) throw new Error('Database configuration is missing.');
+  if (!connectionUri) throw new DatabaseConfigurationError('missing_uri', 'Database configuration is missing.');
   if (process.env.VERCEL_ENV === 'preview' || (process.env.VERCEL && process.env.VERCEL_ENV !== 'production')) {
     // The driver parses the URI without making a connection.
     const database = new mongoose.mongo.MongoClient(connectionUri).options.dbName;
-    if (!database?.endsWith('_preview')) throw new Error('A dedicated preview database is required.');
+    if (!database?.endsWith('_preview')) {
+      throw new DatabaseConfigurationError('preview_database_required', 'A dedicated preview database is required.');
+    }
   }
 
   pendingConnection ??= mongoose.connect(connectionUri, {
@@ -49,7 +68,9 @@ export async function ensureDbConnected(): Promise<boolean> {
   try {
     await connectDB();
     return true;
-  } catch {
+  } catch (error) {
+    // Driver error messages can contain deployment or connection details.
+    console.warn('[Solaris API] Database connection failed:', connectionFailure(error));
     return false;
   }
 }
