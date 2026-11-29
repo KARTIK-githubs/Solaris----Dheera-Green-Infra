@@ -421,3 +421,191 @@ describe('Phase 4 enquiries', () => {
     assert.equal((await api('/workflows/leads?before=invalid', { cookie: customer.cookie })).code, 400);
   });
 });
+
+describe('Phase 4 operations', () => {
+  async function prepare(prefix: string) {
+    const customer = await register(prefix + '-customer@example.test');
+    const stranger = await register(prefix + '-stranger@example.test');
+    const employee = await register(prefix + '-employee@example.test');
+    const otherEmployee = await register(prefix + '-other-employee@example.test');
+    const admin = await register(prefix + '-admin@example.test');
+    await Account.updateMany({ _id: { $in: [employee.id, otherEmployee.id] } }, { role: 'employee' });
+    await Account.updateOne({ _id: admin.id }, { role: 'admin' });
+    const saved = await api('/assessments', { method: 'POST', cookie: customer.cookie, body: assessment });
+    assert.equal(saved.code, 201);
+    const created = await api('/workflows/leads', {
+      method: 'POST', cookie: customer.cookie,
+      body: { requestId: randomUUID(), kind: 'rooftop', location: 'Test district', contact: 'in_app', requirements: 'Survey roof', assessmentId: saved.body.data._id }
+    });
+    assert.equal(created.code, 201);
+    const id = created.body.data.id as string;
+    const leadPath = '/workflows/leads/' + id;
+    const path = leadPath + '/quotes';
+    const projectPath = leadPath + '/project';
+    const request = (at: string, method: string, cookie: string, body?: unknown) => api(at, { method, cookie, body });
+    const assigned = await request(leadPath, 'PATCH', admin.cookie, { version: 0, employeeId: employee.id });
+    assert.equal(assigned.code, 200);
+    for (const [index, stage] of ['contacted', 'qualified', 'assessment'].entries()) {
+      assert.equal((await request(leadPath, 'PATCH', employee.cookie, { version: index + 1, stage })).code, 200);
+    }
+    const price = {
+      equipmentPaise: 10000000, installationPaise: 5000000, discountPaise: 1000000,
+      taxBps: 1800, subsidyPaise: 2000000, assumptions: 'Fictional prices and confirmed subsidy for test use.',
+      terms: 'Fictional warranty terms', validThrough: new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+    };
+    const draft = (cookie: string, version: number, changes = {}) => request(path, 'POST', cookie, { version, ...price, ...changes });
+    const decide = (cookie: string, revision: number, decision: unknown) => request(path + '/' + revision, 'PATCH', cookie, { decision });
+    return { customer, stranger, employee, otherEmployee, admin, id, leadPath, path, projectPath, price, draft, decide, request, saved: saved.body.data };
+  }
+
+  test('freezes deterministic pricing and enforces revision, expiry, approval and ownership', async () => {
+    const { customer, stranger, employee, otherEmployee, admin, id, path, projectPath, draft, decide, request, saved } = await prepare('quote');
+    assert.equal((await api(path)).code, 401);
+    assert.equal((await draft(otherEmployee.cookie, 4)).code, 404);
+    assert.equal((await draft(customer.cookie, 4)).code, 403);
+    assert.equal((await draft(employee.cookie, 4, { totalPaise: 1 })).code, 400);
+    assert.equal((await draft(employee.cookie, 4, { taxBps: 10001 })).code, 400);
+    assert.equal((await draft(employee.cookie, 4, { discountPaise: 16000000 })).code, 400);
+    const original = await draft(employee.cookie, 4);
+    assert.equal(original.code, 201, JSON.stringify(original.body));
+    const quote = original.body.data.revisions[0];
+    assert.equal(quote.state, 'draft');
+    assert.equal(quote.taxPaise, 2520000);
+    assert.equal(quote.totalPaise, 14520000);
+    assert.equal(quote.assessment.id, saved._id);
+    assert.equal(quote.assessment.capacityKw, saved.recommendedCapacityKw);
+    assert.equal(quote.assessment.annualGenerationKwh, saved.estAnnualGenerationKwh);
+    assert.equal(quote.assessment.paybackYears, Math.round(145200 / (12 * saved.monthlySavingsInr) * 100) / 100);
+    assert.deepEqual((await api(path, { cookie: customer.cookie })).body.data.revisions, []);
+    assert.equal((await decide(customer.cookie, 1, 'accept')).code, 404);
+    assert.equal((await decide(employee.cookie, 1, 'approve')).code, 403);
+    assert.equal((await request(projectPath, 'POST', employee.cookie, { revision: 1 })).code, 409);
+    assert.equal((await decide(admin.cookie, 1, 'approve')).code, 200);
+    assert.equal((await decide(stranger.cookie, 1, 'accept')).code, 404);
+    assert.equal((await decide(customer.cookie, 1, ['approve'])).code, 400);
+
+    await Lead.updateOne({ _id: id, 'quotes.revision': 1 }, { $set: { 'quotes.$.validThrough': '2000-01-01' } });
+    assert.equal((await api(path, { cookie: customer.cookie })).body.data.revisions[0].state, 'expired');
+    assert.equal((await decide(customer.cookie, 1, 'accept')).code, 409);
+    const second = await draft(admin.cookie, 6, { equipmentPaise: 11000000 });
+    assert.equal(second.code, 201);
+    assert.equal(second.body.data.revisions[0].equipmentPaise, quote.equipmentPaise);
+    assert.equal((await decide(admin.cookie, 2, 'approve')).code, 403);
+    assert.equal((await decide(customer.cookie, 1, 'accept')).code, 409);
+    const third = await draft(employee.cookie, 7);
+    assert.equal(third.code, 201);
+    assert.equal((await decide(admin.cookie, 3, 'reject')).code, 200);
+    assert.equal((await decide(customer.cookie, 3, 'accept')).code, 404);
+    assert.equal((await draft(employee.cookie, 9)).code, 201);
+    assert.equal((await decide(admin.cookie, 4, 'approve')).code, 200);
+    assert.equal((await decide(customer.cookie, 4, 'decline')).code, 200);
+    assert.equal((await decide(customer.cookie, 4, 'accept')).code, 409);
+    assert.equal((await draft(employee.cookie, 12)).code, 201);
+    assert.equal((await decide(admin.cookie, 5, 'approve')).code, 200);
+    const responses = await Promise.all([decide(customer.cookie, 5, 'accept'), decide(customer.cookie, 5, 'accept')]);
+    assert.deepEqual(responses.map(response => response.code).sort(), [200, 409]);
+    assert.equal((await draft(employee.cookie, 15)).code, 409);
+    const reopened = await Lead.findById(id).orFail();
+    assert.equal(reopened.stage, 'won');
+    assert.equal(reopened.quoteEvents?.filter(item => item.type === 'quote_accepted').length, 1);
+    assert.equal((await api('/workflows/notifications', { cookie: stranger.cookie })).body.data.length, 0);
+    assert((await api('/workflows/notifications', { cookie: customer.cookie })).body.data.some((item: { message: string }) => item.message.includes('revision 5 accepted')));
+  });
+
+  test('persists idempotent installations, private metadata and scoped service updates', async () => {
+    const { customer, stranger, employee, otherEmployee, admin, id, projectPath, draft, decide, request } = await prepare('operations');
+    assert.equal((await draft(employee.cookie, 4)).code, 201);
+    assert.equal((await decide(admin.cookie, 1, 'approve')).code, 200);
+    assert.equal((await decide(customer.cookie, 1, 'accept')).code, 200);
+    const projectRequest = () => request(projectPath, 'POST', employee.cookie, { revision: 1 });
+    const installations = await Promise.all([projectRequest(), projectRequest()]);
+    assert.deepEqual(installations.map(result => result.code).sort(), [200, 201], JSON.stringify(installations));
+    assert.equal((await request(projectPath, 'POST', otherEmployee.cookie, { revision: 1 })).code, 404);
+
+    const project = '/workflows/projects/' + id;
+    const change = (cookie: string, body: unknown) => request(project, 'PATCH', cookie, body);
+    assert.equal((await change(employee.cookie, { version: 8, action: 'advance', stage: 'procurement', update: 'Skipped ahead.' })).code, 409);
+    assert.equal((await change(employee.cookie, { version: 8, action: 'schedule', stage: 'site survey', due: '2027-02-30' })).code, 400);
+    assert.equal((await change(customer.cookie, { version: 8, action: 'advance', stage: 'site survey', update: 'Wrong role.' })).code, 403);
+    assert.equal((await change(employee.cookie, { version: 8, action: 'schedule', stage: 'site survey', due: '2027-03-01' })).code, 200);
+    const advanced = await change(employee.cookie, { version: 9, action: 'advance', stage: 'site survey', update: 'Survey booked.' });
+    assert.equal(advanced.code, 200);
+    assert.equal(advanced.body.data.stage, 'site survey');
+    assert.equal(advanced.body.data.milestones[1].due, '2027-03-01');
+    assert.equal((await change(admin.cookie, { version: 10, action: 'assign', employeeId: otherEmployee.id })).code, 200);
+    assert.equal((await change(employee.cookie, { version: 11, action: 'schedule', stage: 'installation', due: '2027-03-17' })).code, 404);
+
+    const metadata = { kind: 'project', name: 'fixture.pdf', mime: 'application/pdf', size: 400 };
+    const documents = project + '/documents';
+    assert.equal((await request(documents, 'POST', customer.cookie, { ...metadata, name: '../fixture.pdf' })).code, 400);
+    assert.equal((await request(documents, 'POST', customer.cookie, { ...metadata, name: 'fixture.jpg' })).code, 400);
+    assert.equal((await request(documents, 'POST', customer.cookie, { ...metadata, size: 6000001 })).code, 400);
+    assert.equal((await request(documents, 'POST', customer.cookie, { ...metadata, bytes: 'base64' })).code, 400);
+    assert.equal((await request(documents, 'POST', customer.cookie, { ...metadata, kind: 'agreement' })).code, 403);
+    assert.equal((await request(documents, 'POST', stranger.cookie, metadata)).code, 404);
+    const registration = await request(documents, 'POST', customer.cookie, metadata);
+    assert.equal(registration.code, 201);
+    const document = registration.body.data.documents[0];
+    assert.equal(document.name, 'fixture.pdf');
+    assert.equal(document.canArchive, true);
+    assert.doesNotMatch(JSON.stringify(document), /authorId|url|download/);
+    assert.equal((await request(documents + '/' + document.id, 'PATCH', otherEmployee.cookie, { action: 'archive' })).code, 404);
+    assert.equal((await request(documents + '/' + document.id, 'PATCH', customer.cookie, { action: 'archive' })).code, 200);
+    assert.equal((await api('/workflows/projects', { cookie: stranger.cookie })).body.data.length, 0);
+    const customerProject = (await api('/workflows/projects', { cookie: customer.cookie })).body.data[0];
+    assert.equal(customerProject.stage, 'site survey');
+    assert.equal(customerProject.documents.length, 0);
+    assert.doesNotMatch(JSON.stringify(customerProject), /actorId|employeeId/);
+    assert.equal((await api('/workflows/projects', { cookie: employee.cookie })).body.data.length, 0);
+    for (const [index, stage] of ['design review', 'procurement', 'installation', 'inspection', 'commissioning', 'completed'].entries()) {
+      const progressed = await change(otherEmployee.cookie, { version: index + 13, action: 'advance', stage, update: 'Fictional milestone verified.' });
+      assert.equal(progressed.code, 200);
+    }
+    assert.equal((await change(otherEmployee.cookie, { version: 19, action: 'advance', stage: 'planning', update: 'Reopen.' })).code, 409);
+
+    const service = project + '/maintenance';
+    const issue = { requestId: randomUUID(), description: 'Check fictional inverter.', category: 'inverter', urgency: 'routine' };
+    assert.equal((await request(service, 'POST', stranger.cookie, issue)).code, 404);
+    const created = await request(service, 'POST', customer.cookie, issue);
+    assert.equal(created.code, 201, JSON.stringify(created.body));
+    assert.equal((await request(service, 'POST', customer.cookie, { ...issue, urgency: 'high' })).code, 409);
+    assert.equal((await request(service, 'POST', customer.cookie, issue)).code, 200);
+    const ticket = '/workflows/maintenance/' + created.body.data.id;
+    assert.equal((await api('/support/requests', { cookie: employee.cookie })).body.data.some((item: { ticketId: string }) => item.ticketId === created.body.data.ticketId), false);
+    assert.equal((await request(ticket, 'PATCH', employee.cookie, { version: 0, action: 'advance', status: 'resolved' })).code, 404);
+    assert.equal((await request(ticket, 'PATCH', admin.cookie, { version: 0, action: 'assign', employeeId: otherEmployee.id })).code, 200);
+    assert.equal((await request(ticket, 'PATCH', otherEmployee.cookie, { version: 1, action: 'priority', urgency: 'high' })).code, 200);
+    assert.equal((await request(service, 'POST', customer.cookie, issue)).code, 200);
+    assert.equal((await request(ticket, 'PATCH', otherEmployee.cookie, { version: 2, action: 'advance', status: 'in_progress' })).code, 200);
+    assert.equal((await request(ticket, 'PATCH', otherEmployee.cookie, { version: 3, action: 'advance', status: 'resolved' })).code, 400);
+    assert.equal((await request(ticket, 'PATCH', otherEmployee.cookie, { version: 3, action: 'advance', status: 'resolved', resolutionNotes: 'Fictional issue resolved.' })).code, 200);
+    assert.equal((await request(ticket, 'PATCH', otherEmployee.cookie, { version: 4, action: 'advance', status: 'closed' })).code, 200);
+    const tickets = (await api('/workflows/maintenance', { cookie: customer.cookie })).body.data;
+    assert.equal(tickets[0].status, 'closed');
+    assert.equal(tickets[0].resolutionNotes, 'Fictional issue resolved.');
+    assert.equal((await api('/workflows/maintenance', { cookie: stranger.cookie })).body.data.length, 0);
+    assert.equal((await api('/workflows/maintenance', { cookie: employee.cookie })).body.data.length, 0);
+
+    const assignedNotices = (await api('/workflows/notifications', { cookie: otherEmployee.cookie })).body.data;
+    assert(assignedNotices.some((item: { source: string }) => item.source === 'installation'));
+    assert(assignedNotices.some((item: { source: string }) => item.source === 'maintenance'));
+    const formerNotices = (await api('/workflows/notifications', { cookie: employee.cookie })).body.data;
+    assert(formerNotices.some((item: { source: string }) => item.source === 'enquiry'));
+    assert(!formerNotices.some((item: { source: string }) => item.source === 'installation'));
+    assert.doesNotMatch(JSON.stringify(assignedNotices), /actorId|recipients|Check fictional inverter|Fictional issue resolved/);
+  });
+
+  test('returns a sanitized error if a workflow notification read is interrupted', async () => {
+    const customer = await register('operations-outage@example.test');
+    const aggregate = Lead.aggregate;
+    Lead.aggregate = (() => { throw new mongoose.mongo.MongoNetworkError('Fictional driver diagnostic'); }) as typeof Lead.aggregate;
+    try {
+      const unavailable = await api('/workflows/notifications', { cookie: customer.cookie });
+      assert.equal(unavailable.code, 503);
+      assert.deepEqual(unavailable.body, { success: false, error: 'Database is temporarily unavailable.' });
+    } finally {
+      Lead.aggregate = aggregate;
+    }
+    assert.deepEqual((await api('/workflows/notifications', { cookie: customer.cookie })).body.data, []);
+  });
+});
