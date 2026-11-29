@@ -116,3 +116,7 @@ The `revamp/solaris-workflows` branch and PR #4 connect the signed-in dashboard 
 [Phase 4 workflow and verification](docs/phase-4.md) documents the APIs, state transitions, role boundaries and operational assumptions. Private documents support validated metadata and archival. Private byte storage still requires a configured provider. There is no external notification delivery. The production access controls and unresolved Phase 3 hosted requirements are unchanged.
 
 Final local verification passed with 61 automated tests against disposable MongoDB, TypeScript and the production build. A three-role Chromium smoke test covered quotation decisions through installation and service assignment. See PR #4 for GitHub CI and protected Preview results.
+
+### Phase 4 merged
+
+PR #4 merged into main as `554d65f06955d89f2f71ff15c82c8cd73cfd565d`. [Main CI passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46326062251) with all 61 tests, TypeScript and the production build. Hosted Preview smoke testing remains outstanding because of the Vercel rate limit. Private document bytes still require configured storage, and production MongoDB connectivity remains unresolved. Production authentication and access settings were left unchanged.
