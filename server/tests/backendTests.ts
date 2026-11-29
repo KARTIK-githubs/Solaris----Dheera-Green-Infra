@@ -440,7 +440,7 @@ export async function runAllBackendTests(): Promise<BackendTestResult[]> {
       let interceptedHeaders: any = null;
       let interceptedBody: any = null;
 
-      const mockReplyText = 'Based on DERC VNM 2024 guidelines, virtual net metering allows multi-tenant buildings to share generation credits proportionally.';
+      const mockReplyText = '{"focus":"grid"}';
 
       global.fetch = (async (url: any, options: any) => {
         interceptedUrl = String(url);
@@ -507,8 +507,8 @@ export async function runAllBackendTests(): Promise<BackendTestResult[]> {
       const isModelCorrect = interceptedBody?.model === 'openai/gpt-oss-20b';
       const trustedRole = interceptedBody?.messages?.[0]?.content?.includes('audience is a Solaris customer');
       const untrustedContextExcluded = !interceptedBody?.messages?.[1]?.content?.includes('userRole')
-        && interceptedBody?.messages?.[1]?.content?.includes('"targetCapacityKw":12');
-      const isReplyCorrect = capturedPayload?.data?.reply === mockReplyText;
+        && interceptedBody?.messages?.[1]?.content === 'Solaris advisory topic: grid';
+      const isReplyCorrect = capturedPayload?.data?.reply?.includes('Confirm the applicable interconnection and billing rules');
       const isLiveModel = capturedPayload?.data?.isLiveModel === true;
 
       const passed =
