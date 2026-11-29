@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useApp } from '../context/AppContext';
+import { OperationsPanel, QuotePanel } from './OperationsPanel';
 import {
   apiClient, type AccountSession, type Enquiry, type EnquiryAction,
   type EnquiryEmployee, type EnquiryInput, type SavedAssessment
@@ -61,11 +62,12 @@ function NewEnquiry({ assessments, onCreated }: { assessments: SavedAssessment[]
   </form>;
 }
 
-function EnquiryDetails({ row, role, update, refresh }: {
+function EnquiryDetails({ row, role, update, refresh, workflowChanged }: {
   row: Enquiry;
   role: AccountSession['role'];
   update: (row: Enquiry) => void;
   refresh: () => void;
+  workflowChanged: () => void;
 }) {
   const [employees, setEmployees] = useState<EnquiryEmployee[]>([]);
   const [employeeCursor, setEmployeeCursor] = useState<string>();
@@ -141,6 +143,7 @@ function EnquiryDetails({ row, role, update, refresh }: {
       </form>
     </>}
     {error && <p role="alert">{error} <button className={link} onClick={refresh}>Refresh enquiry</button></p>}
+    <QuotePanel leadId={row.id} role={role} changed={workflowChanged} />
     {!!row.history?.length && <div>
       <h3 className="font-semibold">Activity</h3>
       <ul className="space-y-1 text-sm">
@@ -166,6 +169,7 @@ export function EnquiriesPage({ account }: { account: AccountSession }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
+  const [operationRevision, setOperationRevision] = useState(0);
   const customer = account.role === 'customer';
 
   useEffect(() => {
@@ -230,6 +234,16 @@ export function EnquiriesPage({ account }: { account: AccountSession }) {
     setRows(previous => previous.flatMap(item => item.id !== row.id ? [item] : !status || status === row.stage ? [row] : []));
   }
 
+  async function workflowChanged(id: string) {
+    setOperationRevision(value => value + 1);
+    const result = await apiClient.getEnquiry(id);
+    if (result.success && result.data) {
+      const next = result.data;
+      setDetails(previous => previous?.id === id ? next : previous);
+      setRows(previous => previous.flatMap(item => item.id !== id ? [item] : !status || status === next.stage ? [next] : []));
+    }
+  }
+
   return <div className="mx-auto max-w-5xl space-y-5 px-4 pb-8">
     <header className="space-y-2">
       <h1 className="text-2xl font-bold text-[#002620]">{customer ? 'My solar workspace' : account.role === 'admin' ? 'Solar operations' : 'Employee workspace'}</h1>
@@ -261,13 +275,14 @@ export function EnquiriesPage({ account }: { account: AccountSession }) {
             <span className={link}>{label(row.kind)} · {row.location}</span>
             <span>{label(row.stage)} · {day(row.createdAt)}</span>
           </button>
-          {details?.id === row.id && <EnquiryDetails row={details} role={account.role} update={update} refresh={() => void open(row.id)} />}
+          {details?.id === row.id && <EnquiryDetails row={details} role={account.role} update={update} refresh={() => void open(row.id)} workflowChanged={() => void workflowChanged(row.id)} />}
         </li>)}
       </ul>
       {detailPending && <p role="status">Loading enquiry details…</p>}
       {detailError && <p role="alert">{detailError}</p>}
       {cursor && <button className={link} onClick={loadMore} disabled={loading}>Load more enquiries</button>}
     </section>
+    <OperationsPanel role={account.role} revision={operationRevision} />
     {customer && <section className={panel}>
       <h2 className="text-lg font-bold">Saved assessments</h2>
       {assessmentError && <p role="alert">{assessmentError}</p>}
