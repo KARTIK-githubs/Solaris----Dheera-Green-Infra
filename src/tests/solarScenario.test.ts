@@ -130,3 +130,92 @@ test('NASA lookup bounds upstream calls within a minute per instance', async () 
   now += 60_000;
   assert.equal((await lookup({ latitude: 0, longitude: 20 })).source, 'NASA POWER');
 });
+
+test('zero capacity produces no investment, savings, debt, payback or return', () => {
+  for (const constraint of [{ roofSqFt: 0 }, { monthlyKwh: 0 }, { loadLimitKw: 0 }]) {
+    const result = projectRooftop({ ...scenario, ...constraint, financedPct: 100 });
+    assert.equal(result.capacityKwp, 0);
+    assert.equal(result.firstYearGenerationKwh, 0);
+    assert.equal(result.installationInr, 0);
+    assert.equal(result.subsidyAppliedInr, 0);
+    assert.equal(result.loanPrincipalInr, 0);
+    assert.equal(result.emiInr, 0);
+    assert.equal(result.npvInr, 0);
+    assert.equal(result.simplePaybackYears, null);
+    assert.equal(result.breakEvenYears, null);
+    assert.equal(result.irrPct, null);
+    assert.ok(result.projection.every(row => row.netInr === 0 && row.cumulativeInr === 0));
+  }
+});
+
+test('fully financed projects have zero initial equity and no equity IRR', () => {
+  const result = projectRooftop({ ...scenario, financedPct: 100, interestPct: 12 });
+  assert.equal(result.upfrontInr, 0);
+  assert.equal(result.loanPrincipalInr, 120000);
+  nearly(result.emiInr, monthlyEmi(120000, 12, 13));
+  nearly(result.projection[1].debtInr, result.emiInr);
+  assert.ok(result.projection[0].netInr < 0);
+  assert.equal(result.irrPct, null);
+  assert.equal(result.breakEvenYears, null);
+  nearly(monthlyEmi(12000, 1e-9, 12), 1000, 1e-6);
+  assert.throws(() => monthlyEmi(1000, 5, 0), RangeError);
+  assert.throws(() => monthlyEmi(1000, 5, 12.5), /whole months/);
+});
+
+test('a fully subsidised system cannot break even in year zero if operating cash flow starts negative', () => {
+  const result = projectRooftop({ ...scenario, subsidyInr: 150000, tariffInrPerKwh: 0 });
+  assert.equal(result.upfrontInr, 0);
+  assert.equal(result.loanPrincipalInr, 0);
+  assert.equal(result.projection[0].netInr, -1500);
+  assert.equal(result.breakEvenYears, null);
+  const recovering = projectRooftop({
+    ...scenario, subsidyInr: 150000, tariffInrPerKwh: 1400 / 4380, annualTariffGrowthPct: 20
+  });
+  assert.ok(recovering.projection[0].netInr < 0);
+  assert.ok(recovering.projection[1].netInr > 0);
+  nearly(recovering.breakEvenYears!, 1 - recovering.projection[0].netInr / recovering.projection[1].netInr);
+});
+
+test('discounting and IRR handle negative returns and non-conventional cash flows', () => {
+  const negativeReturn = projectRooftop({
+    ...scenario, loadLimitKw: 1, costInrPerKwp: 1000, subsidyEligible: false,
+    financedPct: 0, annualMaintenancePct: 0, tariffInrPerKwh: 800 / 1460, years: 1, discountPct: 0
+  });
+  nearly(negativeReturn.npvInr, -200);
+  nearly(negativeReturn.irrPct!, -20);
+  const nonConventional = projectRooftop({
+    ...scenario, subsidyEligible: false, financedPct: 0, annualMaintenancePct: 5,
+    tariffInrPerKwh: 2, annualDegradationPct: 50, annualTariffGrowthPct: 0
+  });
+  assert.ok(nonConventional.projection[0].netInr > 0);
+  assert.ok(nonConventional.projection[1].netInr < 0);
+  assert.equal(nonConventional.irrPct, null);
+});
+
+test('both allocation rules conserve uneven household, roof and budget limits', () => {
+  const group = [
+    { id: 'a', subscribed: true, monthlyKwh: 15, maxInvestmentInr: 10000 },
+    { id: 'b', subscribed: true, monthlyKwh: 220, maxInvestmentInr: 600 },
+    { id: 'c', subscribed: true, monthlyKwh: 1000, maxInvestmentInr: 70000 },
+    { id: 'd', subscribed: true, monthlyKwh: 80, maxInvestmentInr: 2000 },
+    { id: 'e', subscribed: true, monthlyKwh: 0, maxInvestmentInr: 1000 },
+    { id: 'f', subscribed: false, monthlyKwh: 500, maxInvestmentInr: 1000 }
+  ];
+  for (const rule of ['equal', 'demand'] as const) {
+    for (const [roofSqFt, projectBudgetInr] of [[380, 0], [0, 40000], [380, 1], [9.5, 50000], [380, 40000]]) {
+      const result = allocateCommunity({ ...shared, rule, households: group, roofSqFt, projectBudgetInr });
+      const total = result.allocations.reduce((sum, row) => sum + row.investmentInr, 0);
+      const tolerance = 1e-7;
+      assert.ok(total <= projectBudgetInr + tolerance);
+      assert.ok(result.capacityKwp * shared.roofSqFtPerKwp <= roofSqFt + tolerance);
+      nearly(result.capacityKwp, Math.min(roofSqFt / 95, projectBudgetInr / 50000, 1.602));
+      for (const row of result.allocations) {
+        const household = group.find(member => member.id === row.id)!;
+        assert.ok(household.subscribed && household.monthlyKwh > 0);
+        assert.ok(row.capacityKwp > 0);
+        assert.ok(row.capacityKwp * shared.annualYieldKwhPerKwp <= household.monthlyKwh * 12 + tolerance);
+        assert.ok(row.investmentInr <= household.maxInvestmentInr + tolerance);
+      }
+    }
+  }
+});
