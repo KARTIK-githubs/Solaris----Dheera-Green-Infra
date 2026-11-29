@@ -64,7 +64,7 @@ supportRouter.get('/requests', async (req, res, next) => {
     filter.consumerNumber = consumerNumber;
   }
   try {
-    const requests = await ServiceRequest.find(filter).sort({ createdAt: -1 }).limit(100);
+    const requests = await ServiceRequest.find({ ...filter, projectId: { $exists: false } }).sort({ createdAt: -1 }).limit(100);
     return res.json({ success: true, data: requests });
   } catch (error) {
     next(error);
@@ -85,7 +85,7 @@ supportRouter.patch('/requests/:ticketId/status', requireRole('employee', 'admin
   try {
     const updates = { status, assignedEngineer, resolutionNotes };
     const request = await ServiceRequest.findOneAndUpdate(
-      { ticketId, ownerId: { $type: 'objectId' } }, updates, { returnDocument: 'after', runValidators: true }
+      { ticketId, ownerId: { $type: 'objectId' }, projectId: { $exists: false } }, updates, { returnDocument: 'after', runValidators: true }
     );
     if (!request) return res.status(404).json({ success: false, error: 'Service request not found.' });
 

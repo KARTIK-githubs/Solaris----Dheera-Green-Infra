@@ -5,6 +5,7 @@ import { Account } from '../auth/models.js';
 import { Assessment } from '../models/Assessment.js';
 import { Lead, leadStages, leadTransitions, type LeadStage } from '../models/Lead.js';
 import { numberInRange, onlyKeys, text } from '../validation.js';
+import { operationsRouter } from './operationsRoutes.js';
 
 export const workflowRouter = Router();
 type Principal = ReturnType<typeof actor>;
@@ -71,7 +72,7 @@ workflowRouter.get('/leads', endpoint(async (req, res) => {
     ...scope(account),
     ...(objectId(before) && { _id: { $lt: before } }),
     ...(stage(status) && { stage: status })
-  }).select('-history -requestId').sort({ _id: -1 }).limit(pageSize + 1);
+  }).select('assessmentId kind location contact requirements stage version createdAt updatedAt employeeId').sort({ _id: -1 }).limit(pageSize + 1);
   const data = rows.slice(0, pageSize).map(row => present(row, account));
   return res.json({ success: true, data, nextCursor: rows.length > pageSize ? data.at(-1)?.id : undefined });
 }));
@@ -88,7 +89,7 @@ workflowRouter.get('/employees', requireRole('admin'), endpoint(async (req, res)
 workflowRouter.get('/leads/:id', endpoint(async (req, res) => {
   if (!objectId(req.params.id)) return fail(res, 404, 'Enquiry not found.');
   const account = actor(res);
-  const lead = await Lead.findOne({ _id: req.params.id, ...scope(account) });
+  const lead = await Lead.findOne({ _id: req.params.id, ...scope(account) }).select('-quotes -quoteEvents -project -documents');
   if (!lead) return fail(res, 404, 'Enquiry not found.');
   return res.json({ success: true, data: present(lead, account, true) });
 }));
@@ -153,7 +154,7 @@ workflowRouter.patch('/leads/:id', requireRole('employee', 'admin'), limitAccoun
     const employeeId = new Types.ObjectId(body.employeeId);
     if (lead.employeeId?.equals(employeeId)) return fail(res, 409, 'This employee is already assigned.');
     changes = { employeeId };
-    history = { ...event, type: 'assigned', employeeId };
+    history = { ...event, type: 'assigned', employeeId, recipients: [employeeId], message: 'A solar enquiry was assigned to you.' };
   } else if ('stage' in body) {
     if (!stage(body.stage)) return fail(res, 400, 'Choose a valid stage.');
     if (!leadTransitions[lead.stage].includes(body.stage)) {
@@ -173,3 +174,5 @@ workflowRouter.patch('/leads/:id', requireRole('employee', 'admin'), limitAccoun
   if (!updated) return fail(res, 409, 'This enquiry changed. Refresh and try again.');
   return res.json({ success: true, data: present(updated, account, true) });
 }));
+
+workflowRouter.use(operationsRouter);
