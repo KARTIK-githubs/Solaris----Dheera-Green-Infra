@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { BillReviewPanel } from './BillReview';
+import type { BillInputs } from '../utils/billExtraction';
 import { RooftopScenario } from './PhaseTwoScenario';
 import { useApp } from '../context/AppContext';
 import { calculateSolarFeasibility, ENGINEERING_ASSUMPTIONS, SOLAR_METRICS } from '../utils/solarCalculations';
@@ -15,6 +17,7 @@ export const AssessmentPage: React.FC = () => {
   const [terraceArea, setTerraceArea] = useState<number>(currentUser.terraceAreaSqFt || 650);
   const [sanctionedLoad, setSanctionedLoad] = useState<number>(currentUser.sanctionedLoadKw || 5.0);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [confirmedBill, setConfirmedBill] = useState<{ inputs: BillInputs; revision: number } | null>(null);
 
   // Persistence State
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -41,6 +44,7 @@ export const AssessmentPage: React.FC = () => {
   // Deterministic calculation result based on real-time inputs
   const calculation = calculateSolarFeasibility({
     monthlyBillInr: billAmount,
+    monthlyConsumptionKwh: confirmedBill?.inputs.monthlyKwh,
     terraceAreaSqFt: terraceArea,
     sanctionedLoadKw: sanctionedLoad,
     isResidential: currentUser.tariffCategory === 'Domestic',
@@ -69,6 +73,14 @@ export const AssessmentPage: React.FC = () => {
     setSanctionedLoad(newVal);
     updateCurrentUser({ sanctionedLoadKw: newVal });
     setSaveStatus('idle');
+  };
+
+  const applyBill = (inputs: BillInputs) => {
+    setConfirmedBill(previous => ({ inputs, revision: (previous?.revision ?? 0) + 1 }));
+    setBillAmount(inputs.billInr);
+    if (inputs.loadKw !== undefined) setSanctionedLoad(inputs.loadKw);
+    setSaveStatus('idle');
+    setSaveFeedback(null);
   };
 
   const handleSaveToDatabase = async () => {
@@ -597,7 +609,9 @@ export const AssessmentPage: React.FC = () => {
         </div>
       </div>
 
-      <RooftopScenario monthlyKwh={calculation.monthlyConsumptionKwh} roofSqFt={terraceArea} loadLimitKw={sanctionedLoad} />
+      <BillReviewPanel onConfirm={applyBill} />
+      <RooftopScenario key={confirmedBill?.revision ?? 0} monthlyKwh={calculation.monthlyConsumptionKwh}
+        roofSqFt={terraceArea} loadLimitKw={sanctionedLoad} confirmedTariff={confirmedBill?.inputs.tariffInr} />
 
       {/* Navigation & Action Footer Deck */}
       <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">

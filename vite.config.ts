@@ -8,6 +8,15 @@ export default defineConfig(() => {
   return {
     base: './',
     plugins: [react(), tailwindcss()],
+    build: {
+      rolldownOptions: {
+        output: {
+          // Tesseract requests this exact filename from the supplied language directory.
+          assetFileNames: asset => asset.names.includes('eng.traineddata.gz')
+            ? 'assets/ocr-eng-1.0.0/eng.traineddata.gz' : 'assets/[name]-[hash][extname]'
+        }
+      }
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

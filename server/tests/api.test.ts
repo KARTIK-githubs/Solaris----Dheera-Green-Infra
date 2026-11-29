@@ -225,6 +225,31 @@ describe('Phase 1 API', () => {
     assert.match(employee.body.data.reply, /Engineering & Operations Assistant/);
   });
 
+  test('advisory uses the authenticated audience and rejects unauthorized staff drafts', async () => {
+    const request = { method: 'POST', body: { staffDraft: true, scenario: {} } };
+    assert.equal((await api('/ai/advice', request)).code, 401);
+    assert.equal((await api('/ai/advice', { ...request, cookie: customerCookie })).code, 403);
+    assert.equal((await api('/ai/advice', { ...request, cookie: employeeCookie })).code, 400);
+    const scenario = {
+      monthlyKwh: 400, roofSqFt: 500, roofSqFtPerKwp: 95, loadLimitKw: 3,
+      dailyIrradiationKwhM2: 5, performanceRatioPct: 80, tariffInrPerKwh: 8, costInrPerKwp: 50000,
+      subsidyEligible: false, subsidyInr: 0, financedPct: 0, interestPct: 0, loanMonths: 12,
+      annualMaintenancePct: 1, annualTariffGrowthPct: 0, annualDegradationPct: 0, discountPct: 8, years: 10
+    };
+    const customer = await api('/ai/advice', { method: 'POST', cookie: customerCookie, body: { scenario } });
+    assert.equal(customer.code, 200);
+    assert.match(customer.body.data.reply, /Capacity: 3 kWp/);
+    const differentAccount = await api('/ai/advice', {
+      method: 'POST', cookie: otherCookie, headers: { 'X-Solaris-Account': customerId }, body: { scenario }
+    });
+    assert.equal(differentAccount.code, 409);
+    const staff = await api('/ai/advice', {
+      method: 'POST', cookie: employeeCookie, body: { scenario, staffDraft: true }
+    });
+    assert.equal(staff.code, 200);
+    assert.match(staff.body.data.reply, /Staff draft for review/);
+  });
+
   test('applies MongoDB-backed limits to the configured assistant route', async context => {
     const assistantClock = Date.now();
     context.mock.method(Date, 'now', () => assistantClock);
