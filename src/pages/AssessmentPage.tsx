@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { RooftopScenario } from './PhaseTwoScenario';
 import { useApp } from '../context/AppContext';
 import { calculateSolarFeasibility, ENGINEERING_ASSUMPTIONS, SOLAR_METRICS } from '../utils/solarCalculations';
 import { DualParamControl } from '../components/common/DualParamControl';
@@ -595,6 +596,8 @@ export const AssessmentPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <RooftopScenario monthlyKwh={calculation.monthlyConsumptionKwh} roofSqFt={terraceArea} loadLimitKw={sanctionedLoad} />
 
       {/* Navigation & Action Footer Deck */}
       <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
