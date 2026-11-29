@@ -9,6 +9,7 @@ import { AiAdvisorModal } from './components/common/AiAdvisorModal';
 // Pages
 import { LandingPage } from './pages/LandingPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { EnquiriesPage } from './pages/EnquiriesPage';
 import { InstallationPage } from './pages/InstallationPage';
 import { PerformancePage } from './pages/PerformancePage';
 import { SavingsPage } from './pages/SavingsPage';
@@ -27,7 +28,7 @@ import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
 
 const staffPaths = new Set(['/community', '/optimiser', '/credit-allocation', '/monitoring', '/reports']);
-const previewPaths = new Set(['/dashboard', '/installation', '/performance', '/savings', '/documents', '/monitoring']);
+const previewPaths = new Set(['/dashboard-preview', '/installation', '/performance', '/savings', '/documents', '/monitoring']);
 
 const RouterView: React.FC = () => {
   const { currentPath, isAuthenticated, navigateTo, currentUser, isAiModalOpen, setIsAiModalOpen, session, isRestoringSession, sessionError, restoreSession } = useApp();
@@ -63,7 +64,9 @@ const RouterView: React.FC = () => {
       case '/':
         return 'Public Showcase';
       case '/dashboard':
-        return 'Customer Solar Companion';
+        return 'Solar Operations';
+      case '/dashboard-preview':
+        return 'Demonstration Dashboard';
       case '/installation':
         return 'My Solar Installation';
       case '/performance':
@@ -109,6 +112,8 @@ const RouterView: React.FC = () => {
       case '/signup':
         return <SignupPage />;
       case '/dashboard':
+        return session ? <EnquiriesPage account={session} /> : null;
+      case '/dashboard-preview':
         return <DashboardPage />;
       case '/installation':
         return <InstallationPage />;
@@ -142,7 +147,7 @@ const RouterView: React.FC = () => {
         if (currentPath.startsWith('/community')) {
           return <CommunityPage />;
         }
-        return <DashboardPage />;
+        return session ? <EnquiriesPage account={session} /> : null;
     }
   };
 
