@@ -93,3 +93,8 @@ Local verification passed with 44 tests against the existing suites and disposab
 - The 12 targeted tests passed. The financial scenario no longer reports immediate break-even when a fully subsidised project starts with an operating deficit. Tests also cover zero capacity, fully financed projects, EMI boundaries, NPV and unusual IRR cash flows.
 - The scenario explains that NASA POWER's gridded horizontal irradiation approximates the solar resource and that roof tilt, orientation and shading require site assessment. Provider fixtures and the earlier protected Preview lookup remain the evidence for the integration.
 - Both community allocation rules passed conservation checks with uneven demand, zero and tiny budgets, multiple households and household caps. The existing optimiser and saved assessments remain unchanged. See draft PR #2 for the final repository CI result.
+
+
+### Phase 2 merged
+
+PR #2 merged into main as `c0dc35ef2ec64f5fb3e20ab5d72dbb235abf35d4`. [Main CI passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46295798178). Production access settings were left unchanged. The previously documented production database issue remains deferred.
