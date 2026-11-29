@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { after, before, describe, test } from 'node:test';
 import type { Server } from 'node:http';
@@ -9,6 +10,7 @@ import { connectDB, disconnectDB } from '../config/db';
 import { Assessment } from '../models/Assessment';
 import { AuditLog } from '../models/AuditLog';
 import { ServiceRequest } from '../models/ServiceRequest';
+import { Lead } from '../models/Lead';
 import { seedDatabase } from '../seed/seedData';
 
 let server: Server;
@@ -333,5 +335,89 @@ describe('Phase 1 API', () => {
       process.env.MONGODB_URI = previousURI;
       await connectDB(testURI);
     }
+  });
+});
+
+describe('Phase 4 enquiries', () => {
+  test('returns a sanitized database error for an interrupted enquiry read', async () => {
+    const customer = await register('enquiry-retry@example.test');
+    const find = Lead.find;
+    Lead.find = (() => { throw new mongoose.mongo.MongoNetworkError('Fictional driver diagnostic'); }) as typeof Lead.find;
+    try {
+      const interrupted = await api('/workflows/leads', { cookie: customer.cookie });
+      assert.equal(interrupted.code, 503);
+      assert.deepEqual(interrupted.body, { success: false, error: 'Database is temporarily unavailable.' });
+    } finally {
+      Lead.find = find;
+    }
+    const recovered = await api('/workflows/leads', { cookie: customer.cookie });
+    assert.equal(recovered.code, 200);
+    assert.deepEqual(recovered.body.data, []);
+  });
+
+  test('persists account-owned enquiries and atomically guards assignment and activity', async () => {
+    const customer = await register('enquiry-owner@example.test');
+    const stranger = await register('enquiry-stranger@example.test');
+    const assignee = await register('enquiry-assignee@example.test');
+    const unrelated = await register('enquiry-unrelated@example.test');
+    const admin = await register('enquiry-admin@example.test');
+    await Account.updateMany({ _id: { $in: [assignee.id, unrelated.id] } }, { role: 'employee' });
+    await Account.updateOne({ _id: admin.id }, { role: 'admin' });
+
+    const saved = await api('/assessments', { method: 'POST', cookie: customer.cookie, body: assessment });
+    assert.equal(saved.code, 201);
+    const body = {
+      requestId: randomUUID(), kind: 'rooftop', location: 'Example district',
+      contact: 'in_app', requirements: 'Review available roof area', assessmentId: saved.body.data._id
+    };
+    const post = (cookie: string, payload = body) => api('/workflows/leads', { method: 'POST', cookie, body: payload });
+    assert.equal((await api('/workflows/leads')).code, 401);
+    assert.equal((await post(stranger.cookie)).code, 404);
+    const submissions = await Promise.all([post(customer.cookie), post(customer.cookie)]);
+    assert.deepEqual(submissions.map(result => result.code).sort(), [200, 201]);
+    const id = submissions[0].body.data.id;
+    assert.equal(submissions[1].body.data.id, id);
+    assert.equal(await Lead.countDocuments({ ownerId: customer.id }), 1);
+    assert.equal((await post(customer.cookie, { ...body, location: 'Conflicting retry' })).code, 409);
+    assert.equal((await post(customer.cookie, { ...body, requestId: randomUUID(), stage: 'qualified' } as typeof body)).code, 400);
+
+    const path = '/workflows/leads/' + id;
+    const patch = (cookie: string, payload: unknown) => api(path, { method: 'PATCH', cookie, body: payload });
+    assert.equal((await api(path, { cookie: stranger.cookie })).code, 404);
+    assert.equal((await api(path, { cookie: assignee.cookie })).code, 404);
+    assert.equal((await patch(customer.cookie, { version: 0, stage: 'contacted' })).code, 403);
+    assert.equal((await patch(admin.cookie, { version: 0, stage: 'qualified' })).code, 409);
+    assert.equal((await patch(admin.cookie, { version: 0, employeeId: stranger.id })).code, 404);
+    assert.equal((await api('/workflows/employees', { cookie: assignee.cookie })).code, 403);
+    const employees = await api('/workflows/employees', { cookie: admin.cookie });
+    assert.equal(employees.code, 200);
+    assert(employees.body.data.some((employee: { id: string }) => employee.id === assignee.id));
+    assert.doesNotMatch(JSON.stringify(employees.body), /@example.test|passwordHash/);
+
+    assert.equal((await patch(admin.cookie, { version: 0, employeeId: assignee.id })).code, 200);
+    assert.equal((await patch(assignee.cookie, { version: 1, employeeId: unrelated.id })).code, 403);
+    const concurrent = await Promise.all([
+      patch(assignee.cookie, { version: 1, stage: 'contacted' }),
+      patch(assignee.cookie, { version: 1, stage: 'contacted' })
+    ]);
+    assert.deepEqual(concurrent.map(result => result.code).sort(), [200, 409]);
+    assert.equal((await patch(assignee.cookie, { version: 2, note: 'Internal fictional note' })).code, 200);
+    assert.equal((await patch(assignee.cookie, { version: 3, stage: 'qualified' })).code, 200);
+
+    const ownerView = await api(path, { cookie: customer.cookie });
+    assert.equal(ownerView.body.data.stage, 'qualified');
+    assert.equal(ownerView.body.data.history.length, 3);
+    assert.doesNotMatch(JSON.stringify(ownerView.body), /Internal fictional note|employeeId|actorId|updatedAt|version/);
+    const staffView = await api(path, { cookie: assignee.cookie });
+    assert.match(JSON.stringify(staffView.body), /Internal fictional note/);
+    assert.equal((await api('/workflows/leads?status=qualified', { cookie: assignee.cookie })).body.data.length, 1);
+    assert.equal((await api('/workflows/leads?status=new', { cookie: assignee.cookie })).body.data.length, 0);
+    assert.equal((await api('/workflows/leads', { cookie: unrelated.cookie })).body.data.length, 0);
+
+    assert.equal((await patch(admin.cookie, { version: 4, employeeId: unrelated.id })).code, 200);
+    assert.equal((await api(path, { cookie: assignee.cookie })).code, 404);
+    assert.equal((await patch(assignee.cookie, { version: 5, note: 'Former assignment' })).code, 404);
+    assert.equal((await api(path, { cookie: unrelated.cookie })).code, 200);
+    assert.equal((await api('/workflows/leads?before=invalid', { cookie: customer.cookie })).code, 400);
   });
 });
