@@ -108,3 +108,11 @@ See [Phase 3 workflow, privacy and limitations](docs/phase-3.md). Local verifica
 ### Phase 3 merged
 
 PR #3 merged into `main` as `be7bd2ad6fa1340b9eb1a865afc8cbc2a7cbe587`. [Main CI passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46320351983), including the full test suite, TypeScript and the production build. Production access settings were left unchanged. Production MongoDB connectivity, hosted end-to-end OCR and live Groq remain outstanding.
+
+## Phase 4 milestone · Enquiries and lead pipeline
+
+The `revamp/solaris-workflows` branch adds a MongoDB-backed enquiry workspace for customers, employees and administrators. It supports owned assessment links, assignment, filtered queues, validated stages, and atomic status and activity updates. The current dashboard uses live data, with the previous demonstration dashboard accessible and labelled separately. See [Phase 4 workflow and continuation](docs/phase-4.md).
+
+Continue on this branch and draft PR with immutable quote revisions, administrator approval and the customer's response to the approved revision. Then implement installations and milestones, maintenance on the existing support model, private document metadata, and in-app notifications. Private file storage and external email still require verified configuration. Do not mark the PR ready until the remaining workflows and verification are complete.
+
+Milestone verification passed locally with 58 automated tests against disposable MongoDB, including both targeted enquiry cases. TypeScript and the production build passed.
