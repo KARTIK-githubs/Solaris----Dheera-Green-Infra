@@ -1,5 +1,5 @@
-import { CommunityMember, OptimisationParams, OptimisationResult } from '../types';
-import { SOLAR_METRICS } from './solarCalculations';
+import { CommunityMember, OptimisationParams, OptimisationResult } from '../types/index.js';
+import { SOLAR_METRICS } from './solarCalculations.js';
 
 /**
  * Standard EMI calculation function

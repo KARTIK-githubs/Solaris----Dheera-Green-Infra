@@ -1,0 +1,70 @@
+# Solaris revamp progress
+
+| Phase | Scope |
+| --- | --- |
+| 1 | Backend integration, accounts, data access and API security |
+| 2 | Solar modelling and external solar data |
+| 3 | AI, bill OCR and automation |
+| 4 | Business workflows, document storage and notifications |
+| 5 | Frontend and usability |
+| 6 | Deployment, end-to-end checks and portfolio presentation |
+
+## Phase 1
+
+Development branch is `revamp/solaris-foundation`, based on `main` at `fa13cd5`. The Express and Vercel entry points share the application. MongoDB stores accounts, session digests, ownership and shared request counters. Browser sign-in uses cookies and the shared API client. Assessment and support records are scoped by account. Staff manage the shared community roster and optimisation history. Administrators can read the server audit ledger. The public calculator uses the existing deterministic engine. See [setup and permissions](docs/phase-1.md) for configuration, role provisioning, migration and local verification.
+
+The server changes are in `server/auth`, `server/index.ts`, `server/config`, `server/models`, `server/routes` and the Vercel adapter. Browser integration is in `src/context/AppContext.tsx`, `src/services/apiClient.ts` and the corresponding pages. CI and tests are in `.github/workflows/verify.yml` and `server/tests`.
+
+## Verification and continuation
+
+The pre-merge pass reviewed the complete PR diff and retained contributor credits and the calculation engines. Browser-only passwords, public administrative access, the database-wide cohort reset and local-only roster mutations were intentionally retired. The protected staff roster remains available with an explicitly seeded demo database.
+
+The review distinguished account inputs from model estimates, standardized database outages, made the assistant role session-derived, tightened cross-tab session handling and added a Vercel preview database-name safeguard. See [Vercel preview configuration](docs/phase-1.md#vercel-preview).
+
+Local checks used isolated MongoDB 7.0. All 37 automated checks passed (12 calculation and optimisation cases, 11 backend checks and 14 HTTP checks), along with TypeScript and the production build. Chromium verified public calculator access, registration, session restoration, saved assessments, support tickets and stale-tab account isolation. GitHub Actions repeats these suites, TypeScript checking and the production build. Groq tests use mocked provider responses.
+
+### Hosted preview verification (29 November 2026 IST)
+
+- Primary project: `solaris-dheera-green-infra`. Vercel lists the masked `MONGODB_URI` secret for Preview on `revamp/solaris-foundation` only, with system environment variables enabled. Atlas lists the dedicated preview user with `readWrite` on `solaris_phase1_preview` and one cluster in scope, `Cluster0`. Database permissions were verified in Atlas. Successful hosted writes remain unverified. Production settings and Atlas network rules were left unchanged.
+- A redeploy of `09ffadd` loaded the frontend but returned HTTP 500 from the API. Vercel runtime logs identified an extensionless Node ESM import. The fix uses explicit emitted-JavaScript import paths and isolates the function TypeScript configuration. A plain Node run of the compiled function returned HTTP 200 for health and HTTP 401 for an anonymous session request.
+- The [protected preview of `c4ed78e`](https://solaris-dheera-green-infra-fox3v1v8l-kartik-githubs-projects.vercel.app/) recalculated solar estimates when the electricity bill changed and sent signed-out save attempts to login. Anonymous requests to session, assessment, support and audit endpoints returned the app's authentication requirement.
+- Registration returned a temporary database-unavailable response. Hosted login, logout, session restoration, saved assessment and support-ticket persistence, and two-account isolation remain unverified. No production data was used in testing.
+- `bc4ec05` adds allowlisted database failure diagnostics without logging the URI or raw driver errors. [GitHub Actions passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46187558822), including all 37 tests. Vercel blocked both automatic and manual preview builds at the Hobby limit of 100 deployments per day. The dashboard said to retry in 24 hours. The diagnostic revision has yet to run on Vercel.
+- Keep [PR #1](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/pull/1) in draft until a fresh preview deploys, the database failure is resolved, and the complete hosted smoke test passes. Email verification and password recovery remain requirements for real customer deployment.
+
+### Final closure follow-up (29 November 2026 IST)
+
+- Vercel accepted a manual Preview build of `8cf04f3` on the primary project. The [deployed preview](https://solaris-dheera-green-infra-o85xk1c7d-kartik-githubs-projects.vercel.app/) recalculated the public solar estimate after a bill change. Anonymous session, assessment, support and audit requests returned the authentication requirement.
+- A fictional registration still returned the database-unavailable response. Deployment-specific runtime logs for `/api/auth/register` reported `connection_failed`. This identifies the connection stage. The available log does not establish whether DNS, transport, TLS or credentials caused it.
+- `4c034b4` adds allowlisted DNS, TLS and transport categories, including nested driver failures, without logging error details or connection strings. TypeScript, the production build and 37 tests passed locally on disposable MongoDB. [GitHub Actions passed for the diagnostic change](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46189095456). Vercel again rejected a branch deployment at the daily Hobby limit, so the finer diagnostics have yet to run on the hosted preview.
+- Hosted duplicate registration, valid and invalid login, session restoration and invalidation, assessment and ticket persistence, two-account isolation, customer/employee/administrator permissions, and rate limiting remain unverified. No production data was used.
+- Atlas still has an active project-wide `0.0.0.0/0` rule and older users with `readWriteAnyDatabase`. The dedicated preview user only has `readWrite` on `solaris_phase1_preview`. Restrict broad network and account permissions only after identifying connected applications and validating replacement access paths.
+- All three Vercel projects still have separate default domains, existing deployment links and no installed Marketplace integrations. The primary project has the branch-scoped preview URI. `-x9hf` has no project environment variables and is the first candidate for retirement after a reference check. `-9fol` has a masked `MONGODB_URI` entry and needs a dependency check before retirement. No project or network setting changed.
+- **Hold PR #1.** Deploy the diagnostic revision with the latest documentation, correlate a fictional registration with the new category and resolve the confirmed cause before repeating the full hosted suite. See the [production release and rollback checklist](docs/phase-1.md#production-release-and-rollback). Email verification and password recovery are required before enabling real customer accounts.
+
+To continue from another conversation, read this file and [setup and permissions](docs/phase-1.md) on the development branch. Review the latest checks and unresolved findings before starting Phase 2. Keep the internship and original team attribution in the README.
+
+### Phase 1 final verification
+
+- Hosted preview at `960f3eb`: correcting the Atlas URI restored connectivity. The owner confirmed signup, login, logout, assessment and support-ticket persistence, and two-account isolation.
+- Existing automated HTTP checks passed for duplicate signup, invalid login, session restoration and invalidation, customer/employee/admin permissions, and assistant rate limiting. These checks used disposable MongoDB.
+- [CI passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46189521640) on `960f3eb`, including 37 tests, TypeScript and the build. Final hosted runtime-log review remains open. Keep PR #1 in draft.
+
+## Working instructions for all six phases
+
+Use this file as project context. Skip completed checks and audits. Batch relevant work, prefer direct tools, and minimize navigation and deployments. Use targeted tests during development and full CI at closure. Fix confirmed issues and preserve essential security checks. Stop at external blockers, ask for help only when essential, and keep reports under 200 words or the requested limit.
+
+
+### Phase 1 production readiness
+
+- The deployment-specific Preview request logs showed successful registration, login, logout and support requests, expected signed-out session denials and no 5xx responses in the available window. The final preview log review is complete.
+- GitHub Actions passed on `776f8fd`, and GitHub reported no merge conflict. The primary Vercel project was configured to require Vercel Authentication on All Deployments while customer onboarding safeguards are pending.
+- Production MongoDB provisioning and verification are pending. Keep PR #1 in draft and start Phase 2 only after approved merge and production verification.
+
+
+### Phase 1 production configuration verified
+
+- The primary Vercel project stores separate secret `MONGODB_URI` entries for Production and for Preview on `revamp/solaris-foundation`. Secret values were kept private.
+- Atlas confirms distinct users with `readWrite` scoped to `solaris_production` and `solaris_phase1_preview`, respectively, on the existing free `Cluster0`. The environments share the cluster and have separate database grants and secret scopes. No paid cluster was provisioned.
+- Vercel Authentication requires login for All Deployments. Keep customer onboarding restricted until email verification and password recovery are implemented.
+- Production connectivity and deployment health are scheduled for verification after the approved merge. Do not use real customer records in the verification. Phase 2 starts only once the merge and production verification succeed.
