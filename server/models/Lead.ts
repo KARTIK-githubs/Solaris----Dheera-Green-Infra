@@ -1,4 +1,5 @@
 import { Schema, model } from 'mongoose';
+import { installation, notificationEvent, projectDocument, quoteRevision } from './operations.js';
 
 export const leadStages = ['new', 'contacted', 'qualified', 'assessment', 'quotation', 'won', 'lost'] as const;
 export type LeadStage = typeof leadStages[number];
@@ -18,7 +19,9 @@ const event = new Schema({
   at: { type: Date, required: true },
   stage: { type: String, enum: leadStages },
   employeeId: Schema.Types.ObjectId,
-  note: { type: String, maxlength: 1200 }
+  note: { type: String, maxlength: 1200 },
+  recipients: [Schema.Types.ObjectId],
+  message: { type: String, maxlength: 240 }
 });
 
 const schema = new Schema({
@@ -32,12 +35,17 @@ const schema = new Schema({
   requirements: { type: String, required: true, maxlength: 1200 },
   stage: { type: String, enum: leadStages, default: 'new', required: true },
   version: { type: Number, default: 0, required: true },
-  history: { type: [event], required: true }
+  history: { type: [event], required: true },
+  quotes: { type: [quoteRevision], default: undefined },
+  quoteEvents: { type: [notificationEvent], default: undefined },
+  project: installation,
+  documents: { type: [projectDocument], default: undefined }
 }, { timestamps: true, versionKey: false });
 
 schema.index({ ownerId: 1, requestId: 1 }, { unique: true });
 schema.index({ ownerId: 1, _id: -1 });
 schema.index({ employeeId: 1, _id: -1 });
 schema.index({ stage: 1, _id: -1 });
+schema.index({ 'project.employeeId': 1, _id: -1 });
 
 export const Lead = model('Lead', schema);
