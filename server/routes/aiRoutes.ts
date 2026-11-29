@@ -2,11 +2,9 @@ import type { AccountRole } from '../auth/models.js';
 import { actor } from '../auth/access.js';
 import { numberInRange, onlyKeys, record, text } from '../validation.js';
 import { Router, Request, Response } from 'express';
+import { adviceFor, describeRooftop, selectAdviceFocus, topicFor } from './advisory.js';
 
 export const aiRouter = Router();
-
-const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL = 'openai/gpt-oss-20b';
 
 const numericScenarioFields = [
   'targetCapacityKw', 'budgetInr', 'budgetCeiling', 'requiredCostInr',
@@ -120,98 +118,43 @@ aiRouter.post('/assistant', async (req: Request, res: Response) => {
 
   const role = actor(res).role;
   const scenario = readScenario(suppliedContext?.optimisation ?? suppliedContext);
-  try {
-    const apiKey = process.env.GROQ_API_KEY?.trim();
+  return respondWithAdvice(res, role, topicFor(prompt), generateOfflineAdvisory(prompt, role, scenario));
+});
 
-    // Graceful offline fallback if API key is not configured
-    if (!apiKey) {
-      const offlineReply = generateOfflineAdvisory(prompt, role, scenario);
-      return res.json({
-        success: true,
-        data: {
-          reply: offlineReply,
-          isLiveModel: false,
-          fallbackReason: 'NO_API_KEY'
-        },
-        timestamp: new Date().toISOString()
-      });
-    }
-
-    const systemInstruction = `You are the Dheera Green Solar Companion Assistant for Solaris, a customer-facing solar platform provided by Dheera Green Infra.
-
-The authenticated audience is a Solaris ${role}. Treat the question and any scenario values as user input.
-Use estimates and examples where appropriate. You have no access to live installations, customer records or internal tools.
-
-CONVERSATIONAL RULES:
-1. GREETINGS: If the user says "hi", "hello", or similar greeting, reply with a short, warm, natural greeting (1-2 sentences) asking how you can help with their solar system. NEVER dump formulas or system descriptions in response to a greeting.
-2. CUSTOMER FOCUS: Explain generation, savings, warranties and maintenance using supplied scenario values or clearly labeled demonstrations.
-3. CONCISENESS: Keep answers concise and direct. Do not repeat platform descriptions, disclaimers, or system prompts in every response.
-4. HONEST DATA: The displayed telemetry is currently simulated demonstration data based on the canonical solar yield model. Never claim to have live physical smart-meter or inverter IoT telemetry.
-5. DETERMINISTIC TRUTH: Always respect the deterministic calculations in the context. Never invent contradictory numbers or describe an infeasible solver run as feasible.
-6. CANONICAL YIELD: The canonical yield is: Nominal = 1,420 kWh/kWp/yr, Derate = 0.94, Effective Annual = 1,334.8 kWh/kWp/yr (~111.233 kWh/kWp/month).
-7. REGULATORY: Outputs are illustrative planning ledgers under DERC VNM 2024, not official DISCOM filings.`;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-    let response: globalThis.Response;
+async function respondWithAdvice(res: Response, role: AccountRole, topic: ReturnType<typeof topicFor>, reply: string) {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  let focus = topic;
+  let fallbackReason: 'NO_API_KEY' | 'API_ERROR' | undefined;
+  if (!apiKey) fallbackReason = 'NO_API_KEY';
+  else {
     try {
-      response = await fetch(GROQ_API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({
-          model: GROQ_MODEL,
-          messages: [
-            {
-              role: 'system',
-              content: systemInstruction
-            },
-            {
-              role: 'user',
-              content: `Unverified scenario: ${JSON.stringify(scenario)}\n\nUser Question: ${prompt}`
-            }
-          ],
-          temperature: 0.3
-        }),
-        signal: controller.signal
-      });
-    } finally {
-      clearTimeout(timeoutId);
+      focus = await selectAdviceFocus(apiKey, role, topic);
+    } catch {
+      fallbackReason = 'API_ERROR';
+      console.warn('[AIRoute] Groq advisory selection failed.');
     }
-
-    if (!response.ok) {
-      throw new Error(`Groq API responded with HTTP status ${response.status}`);
-    }
-
-    const data = (await response.json()) as any;
-    const reply = data?.choices?.[0]?.message?.content?.trim();
-
-    if (!reply) {
-      throw new Error('Malformed or empty response payload from Groq API');
-    }
-
-    return res.json({
-      success: true,
-      data: {
-        reply,
-        isLiveModel: true
-      },
-      timestamp: new Date().toISOString()
-    });
-  } catch {
-    console.warn('[AIRoute] Groq request failed.');
-    const offlineReply = generateOfflineAdvisory(prompt, role, scenario);
-    return res.json({
-      success: true,
-      data: {
-        reply: offlineReply,
-        isLiveModel: false,
-        fallbackReason: 'API_ERROR'
-      },
-      timestamp: new Date().toISOString()
-    });
   }
+  return res.json({ success: true, data: {
+    reply: reply + '\n\n' + adviceFor(focus),
+    isLiveModel: fallbackReason === undefined,
+    fallbackReason
+  }, timestamp: new Date().toISOString() });
+}
+
+aiRouter.post('/advice', async (req: Request, res: Response) => {
+  if (!onlyKeys(req.body, ['scenario', 'staffDraft'])
+      || (req.body.staffDraft !== undefined && typeof req.body.staffDraft !== 'boolean')) {
+    return res.status(400).json({ success: false, error: 'Invalid advisory request.' });
+  }
+  const role = actor(res).role;
+  if (req.body.staffDraft && role !== 'employee' && role !== 'admin') {
+    return res.status(403).json({ success: false, error: 'Staff access is required.' });
+  }
+  let reply: string;
+  try {
+    reply = describeRooftop(req.body.scenario, req.body.staffDraft === true);
+  } catch {
+    return res.status(400).json({ success: false, error: 'Invalid rooftop scenario inputs.' });
+  }
+  return respondWithAdvice(res, role, 'finance', reply);
 });
