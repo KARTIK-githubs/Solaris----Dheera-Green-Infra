@@ -91,15 +91,17 @@ export function projectRooftop(input: RooftopScenarioInput) {
   const firstYearGenerationKwh = capacityKwp * specificYield;
   const cashFlows = [-upfrontInr];
   let cumulativeInr = -upfrontInr;
-  let breakEvenYears: number | null = capacityKwp > 0 && upfrontInr === 0 ? 0 : null;
-  if (loanPrincipalInr > 0 && upfrontInr === 0) breakEvenYears = null;
+  let breakEvenYears: number | null = null;
   const projection = Array.from({ length: x.years }, (_, index) => {
     const generationKwh = firstYearGenerationKwh * (1 - x.annualDegradationPct / 100) ** index;
     const savingsInr = Math.min(annualDemandKwh, generationKwh) * x.tariffInrPerKwh * (1 + x.annualTariffGrowthPct / 100) ** index;
     const debtInr = emiInr * Math.min(12, Math.max(0, x.loanMonths - index * 12));
     const netInr = savingsInr - annualMaintenanceInr - debtInr;
-    if (breakEvenYears === null && capacityKwp > 0 && cumulativeInr <= 0 && cumulativeInr + netInr >= 0 && netInr > 0) {
-      breakEvenYears = index - cumulativeInr / netInr;
+    if (breakEvenYears === null && capacityKwp > 0) {
+      if (index === 0 && upfrontInr === 0 && netInr >= 0) breakEvenYears = 0;
+      else if (cumulativeInr <= 0 && cumulativeInr + netInr >= 0 && netInr > 0) {
+        breakEvenYears = index - cumulativeInr / netInr;
+      }
     }
     cumulativeInr += netInr;
     cashFlows.push(netInr);
