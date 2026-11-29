@@ -1,0 +1,295 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useApp } from '../context/AppContext';
+import { OperationsPanel, QuotePanel } from './OperationsPanel';
+import {
+  apiClient, type AccountSession, type Enquiry, type EnquiryAction,
+  type EnquiryEmployee, type EnquiryInput, type SavedAssessment
+} from '../services/apiClient';
+
+const stages = ['new', 'contacted', 'qualified', 'assessment', 'quotation', 'won', 'lost'];
+const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+const day = (date: string) => new Date(date).toLocaleDateString('en-IN');
+const panel = 'space-y-3 rounded-xl border border-[#e2f0f9] bg-white p-4';
+const field = 'mt-1 w-full rounded-md border border-[#aebbb6] px-3 py-2';
+const action = 'rounded-md bg-[#006b57] px-3 py-2 text-sm font-medium text-white disabled:opacity-50';
+const link = 'text-sm font-semibold text-[#006b57] underline';
+
+function NewEnquiry({ assessments, onCreated }: { assessments: SavedAssessment[]; onCreated: (row: Enquiry) => void }) {
+  const [retry, setRetry] = useState<{ input: string; id: string }>();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const input: EnquiryInput = {
+      kind: data.get('kind') === 'community' ? 'community' : 'rooftop',
+      location: String(data.get('location')),
+      requirements: String(data.get('requirements')),
+      contact: data.get('contact') === 'account_email' ? 'account_email' : 'in_app',
+      assessmentId: String(data.get('assessmentId') || '') || undefined
+    };
+    const encoded = JSON.stringify(input);
+    const id = retry?.input === encoded ? retry.id : crypto.randomUUID();
+    setRetry({ input: encoded, id });
+    setSaving(true);
+    setError('');
+    const result = await apiClient.createEnquiry({ ...input, requestId: id });
+    setSaving(false);
+    if (!result.success || !result.data) {
+      setError(result.error ?? 'Unable to submit enquiry.');
+      return;
+    }
+    form.reset();
+    setRetry(undefined);
+    onCreated(result.data);
+  }
+
+  return <form className={panel} onSubmit={submit}>
+    <h2 className="text-lg font-bold">New solar enquiry</h2>
+    <fieldset disabled={saving} className="grid gap-3 sm:grid-cols-2">
+      <label>Project type<select name="kind" className={field}><option value="rooftop">Rooftop</option><option value="community">Community</option></select></label>
+      <label>Project locality<input name="location" className={field} required maxLength={160} placeholder="Locality and city" /></label>
+      <label>Contact preference<select name="contact" className={field}><option value="in_app">In app</option><option value="account_email">Account email</option></select></label>
+      <label>Saved assessment<select name="assessmentId" className={field}><option value="">None</option>
+        {assessments.map(row => <option key={row._id} value={row._id}>{day(row.createdAt)} · {row.recommendedCapacityKw} kWp</option>)}
+      </select></label>
+      <label className="sm:col-span-2">Requirements<textarea name="requirements" className={field} required maxLength={1200} rows={3} /></label>
+    </fieldset>
+    <button className={action} disabled={saving}>{saving ? 'Submitting…' : 'Submit enquiry'}</button>
+    {error && <p role="alert">{error}</p>}
+  </form>;
+}
+
+function EnquiryDetails({ row, role, update, refresh, workflowChanged }: {
+  row: Enquiry;
+  role: AccountSession['role'];
+  update: (row: Enquiry) => void;
+  refresh: () => void;
+  workflowChanged: () => void;
+}) {
+  const [employees, setEmployees] = useState<EnquiryEmployee[]>([]);
+  const [employeeCursor, setEmployeeCursor] = useState<string>();
+  const [employeeLoading, setEmployeeLoading] = useState(false);
+  const [employeeLoaded, setEmployeeLoaded] = useState(false);
+  const [employeeError, setEmployeeError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function loadEmployees() {
+    setEmployeeLoading(true);
+    setEmployeeError('');
+    const result = await apiClient.getEnquiryEmployees(employeeCursor);
+    setEmployeeLoading(false);
+    if (!result.success || !result.data) {
+      setEmployeeError(result.error ?? 'Unable to load employees.');
+      return;
+    }
+    const rows = result.data;
+    setEmployees(previous => [...previous, ...rows]);
+    setEmployeeCursor(result.nextCursor);
+    setEmployeeLoaded(true);
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>, key: 'stage' | 'employeeId' | 'note') {
+    event.preventDefault();
+    if (row.version === undefined) return;
+    const form = event.currentTarget;
+    const value = String(new FormData(form).get(key) || '');
+    const change = { [key]: value } as EnquiryAction;
+    setSaving(true);
+    setError('');
+    const result = await apiClient.updateEnquiry(row.id, row.version, change);
+    setSaving(false);
+    if (!result.success || !result.data) {
+      setError(result.error ?? 'Unable to update enquiry.');
+      return;
+    }
+    form.reset();
+    update(result.data);
+  }
+
+  return <div className="space-y-3 rounded-md bg-[#f4faff] p-3">
+    <p className="break-words whitespace-pre-wrap">{row.requirements}</p>
+    <p>Contact preference: {row.contact === 'in_app' ? 'In app' : 'Account email'}</p>
+    <p>{row.assessmentId ? 'Saved assessment linked' : 'No saved assessment linked'}</p>
+    {role === 'admin' && <div className="space-y-2">
+      {(!employeeLoaded || employeeCursor) &&
+        <button type="button" className={link} onClick={loadEmployees} disabled={employeeLoading}>
+          {employeeLoading ? 'Loading…' : employeeLoaded ? 'Load more employees' : 'Find employees'}
+        </button>}
+      {employeeError && <p role="alert">{employeeError}</p>}
+      {employeeLoaded && !employees.length && <p>No employee accounts are available.</p>}
+      {employees.length > 0 && <form className="flex items-end gap-2" onSubmit={event => save(event, 'employeeId')}>
+        <label>Assigned employee<select className={field} name="employeeId" defaultValue={row.employeeId || ''} key={row.employeeId} required>
+          <option value="">{row.employeeId && !employees.some(employee => employee.id === row.employeeId) ? 'Current assignee is outside this page' : 'Select employee'}</option>
+          {employees.map(employee => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
+        </select></label>
+        <button className={action} disabled={saving}>Assign</button>
+      </form>}
+    </div>}
+    {role !== 'customer' && <>
+      <p className="text-sm">{row.employeeId ? 'Assigned to an employee' : 'Unassigned'}</p>
+      {!!row.allowedStages?.length && <form className="flex items-end gap-2" onSubmit={event => save(event, 'stage')}>
+        <label>Next stage<select className={field} name="stage" required>
+          {row.allowedStages.map(stage => <option key={stage} value={stage}>{label(stage)}</option>)}
+        </select></label>
+        <button className={action} disabled={saving}>Update stage</button>
+      </form>}
+      <form className="space-y-2" onSubmit={event => save(event, 'note')}>
+        <label>Internal follow-up note<textarea className={field} name="note" required maxLength={1200} rows={2} /></label>
+        <button className={action} disabled={saving}>Save note</button>
+      </form>
+    </>}
+    {error && <p role="alert">{error} <button className={link} onClick={refresh}>Refresh enquiry</button></p>}
+    <QuotePanel leadId={row.id} role={role} changed={workflowChanged} />
+    {!!row.history?.length && <div>
+      <h3 className="font-semibold">Activity</h3>
+      <ul className="space-y-1 text-sm">
+        {row.history.slice().reverse().map((event, index) => <li className="break-words" key={event.at + index}>
+          {day(event.at)} · {event.stage ? label(event.stage) : label(event.type)}{event.note && <> · {event.note}</>}
+        </li>)}
+      </ul>
+    </div>}
+  </div>;
+}
+
+export function EnquiriesPage({ account }: { account: AccountSession }) {
+  const { navigateTo, setIsAiModalOpen } = useApp();
+  const [assessments, setAssessments] = useState<SavedAssessment[]>([]);
+  const [assessmentError, setAssessmentError] = useState('');
+  const [rows, setRows] = useState<Enquiry[]>([]);
+  const [cursor, setCursor] = useState<string>();
+  const [status, setStatus] = useState('');
+  const [details, setDetails] = useState<Enquiry>();
+  const [detailPending, setDetailPending] = useState(false);
+  const [detailError, setDetailError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [reload, setReload] = useState(0);
+  const [operationRevision, setOperationRevision] = useState(0);
+  const customer = account.role === 'customer';
+
+  useEffect(() => {
+    if (!customer) return;
+    let active = true;
+    void apiClient.getAssessments().then(result => {
+      if (!active) return;
+      if (result.success && result.data) setAssessments(result.data);
+      else setAssessmentError(result.error ?? 'Unable to load assessments.');
+    });
+    return () => { active = false; };
+  }, [customer]);
+
+  useEffect(() => {
+    let active = true;
+    void apiClient.getEnquiries(status).then(result => {
+      if (!active) return;
+      setLoading(false);
+      if (result.success && result.data) {
+        setRows(result.data);
+        setCursor(result.nextCursor);
+      } else {
+        setError(result.error ?? 'Unable to load enquiries.');
+      }
+    });
+    return () => { active = false; };
+  }, [status, reload]);
+
+  function refreshList(nextStatus = status) {
+    setRows([]);
+    setCursor(undefined);
+    setError('');
+    setLoading(true);
+    setStatus(nextStatus);
+    setReload(value => value + 1);
+  }
+
+  async function loadMore() {
+    setError('');
+    setLoading(true);
+    const result = await apiClient.getEnquiries(status, cursor);
+    setLoading(false);
+    if (result.success && result.data) {
+      const page = result.data;
+      setRows(previous => [...previous, ...page]);
+      setCursor(result.nextCursor);
+    } else setError(result.error ?? 'Unable to load more enquiries.');
+  }
+
+  async function open(id: string) {
+    setDetailPending(true);
+    setDetailError('');
+    setDetails(undefined);
+    const result = await apiClient.getEnquiry(id);
+    setDetailPending(false);
+    if (result.success && result.data) setDetails(result.data);
+    else setDetailError(result.error ?? 'Unable to load the enquiry.');
+  }
+
+  function update(row: Enquiry) {
+    setDetails(row);
+    setRows(previous => previous.flatMap(item => item.id !== row.id ? [item] : !status || status === row.stage ? [row] : []));
+  }
+
+  async function workflowChanged(id: string) {
+    setOperationRevision(value => value + 1);
+    const result = await apiClient.getEnquiry(id);
+    if (result.success && result.data) {
+      const next = result.data;
+      setDetails(previous => previous?.id === id ? next : previous);
+      setRows(previous => previous.flatMap(item => item.id !== id ? [item] : !status || status === next.stage ? [next] : []));
+    }
+  }
+
+  return <div className="mx-auto max-w-5xl space-y-5 px-4 pb-8">
+    <header className="space-y-2">
+      <h1 className="text-2xl font-bold text-[#002620]">{customer ? 'My solar workspace' : account.role === 'admin' ? 'Solar operations' : 'Employee workspace'}</h1>
+      <div className="flex flex-wrap gap-4">
+        <button className={link} onClick={() => navigateTo('/assessment')}>Solar assessment</button>
+        <button className={link} onClick={() => navigateTo('/support')}>Support</button>
+        <button className={link} onClick={() => setIsAiModalOpen(true)}>Solar assistant</button>
+        <button className={link} onClick={() => navigateTo('/dashboard-preview')}>Demonstration dashboard</button>
+      </div>
+    </header>
+    {customer && <NewEnquiry assessments={assessments} onCreated={() => {
+      setNotice('Enquiry submitted.');
+      refreshList('');
+    }} />}
+    {notice && <p role="status">{notice}</p>}
+    <section className={panel} aria-label="Solar enquiries">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold">{customer ? 'My enquiries' : account.role === 'admin' ? 'Lead pipeline' : 'Assigned enquiries'}</h2>
+        <label>Stage <select className="rounded border px-2 py-1" value={status} disabled={loading} onChange={event => refreshList(event.target.value)}>
+          <option value="">All stages</option>{stages.map(value => <option key={value} value={value}>{label(value)}</option>)}
+        </select></label>
+      </div>
+      {loading && <p role="status">Loading enquiries…</p>}
+      {error && <p role="alert">{error} <button className={link} disabled={loading} onClick={() => refreshList()}>Refresh list</button></p>}
+      {!loading && !error && !rows.length && <p>No enquiries in this view.</p>}
+      <ul className="space-y-3">
+        {rows.map(row => <li key={row.id} className="space-y-2 border-t pt-2">
+          <button type="button" className="flex w-full flex-wrap justify-between gap-2 text-left" disabled={detailPending} onClick={() => details?.id === row.id ? setDetails(undefined) : void open(row.id)}>
+            <span className={link}>{label(row.kind)} · {row.location}</span>
+            <span>{label(row.stage)} · {day(row.createdAt)}</span>
+          </button>
+          {details?.id === row.id && <EnquiryDetails row={details} role={account.role} update={update} refresh={() => void open(row.id)} workflowChanged={() => void workflowChanged(row.id)} />}
+        </li>)}
+      </ul>
+      {detailPending && <p role="status">Loading enquiry details…</p>}
+      {detailError && <p role="alert">{detailError}</p>}
+      {cursor && <button className={link} onClick={loadMore} disabled={loading}>Load more enquiries</button>}
+    </section>
+    <OperationsPanel role={account.role} revision={operationRevision} />
+    {customer && <section className={panel}>
+      <h2 className="text-lg font-bold">Saved assessments</h2>
+      {assessmentError && <p role="alert">{assessmentError}</p>}
+      {!assessmentError && !assessments.length && <p>No saved assessments to show.</p>}
+      <ul className="space-y-2">
+        {assessments.map(row => <li key={row._id}>{day(row.createdAt)} · {row.recommendedCapacityKw} kWp estimated capacity · {row.estAnnualGenerationKwh} kWh estimated annual generation</li>)}
+      </ul>
+    </section>}
+  </div>;
+}

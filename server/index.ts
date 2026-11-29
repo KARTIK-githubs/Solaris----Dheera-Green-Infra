@@ -9,6 +9,7 @@ import { optimiserRouter } from './routes/optimiserRoutes.js';
 import { auditRouter } from './routes/auditRoutes.js';
 import { aiRouter } from './routes/aiRoutes.js';
 import { supportRouter } from './routes/supportRoutes.js';
+import { workflowRouter } from './routes/workflowRoutes.js';
 import { createSolarResourceLookup, resourceCoordinates } from './solarResource.js';
 
 export const app = express();
@@ -84,6 +85,7 @@ app.use('/api/optimiser', requireSession, requireRole('employee', 'admin'), opti
 app.use('/api/audit-logs', requireSession, requireRole('admin'), auditRouter);
 app.use('/api/ai', requireSession, limitAccountOperation('assistant', 8, 30), aiRouter);
 app.use('/api/support', requireSession, supportRouter);
+app.use('/api/workflows', requireSession, workflowRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ success: false, error: 'API endpoint not found.' });

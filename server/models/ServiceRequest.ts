@@ -1,7 +1,13 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { notificationEvent } from './operations.js';
 
 export interface IServiceRequest extends Document {
   ownerId?: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
+  employeeId?: mongoose.Types.ObjectId;
+  version?: number;
+  initialUrgency?: string;
+  events?: { _id: mongoose.Types.ObjectId; type: string; at: Date; actorId: mongoose.Types.ObjectId; recipients: mongoose.Types.ObjectId[]; message: string }[];
   ticketId: string;
   customerName: string;
   consumerNumber: string;
@@ -33,12 +39,12 @@ const ServiceRequestSchema: Schema = new Schema(
     },
     consumerNumber: {
       type: String,
-      required: true,
+      required(this: IServiceRequest) { return !this.projectId; },
       trim: true
     },
     propertyAddress: {
       type: String,
-      required: true,
+      required(this: IServiceRequest) { return !this.projectId; },
       trim: true
     },
     category: {
@@ -85,7 +91,15 @@ const ServiceRequestSchema: Schema = new Schema(
   }
 );
 
-ServiceRequestSchema.add({ ownerId: { type: Schema.Types.ObjectId, ref: 'Account' } });
+ServiceRequestSchema.add({
+  ownerId: { type: Schema.Types.ObjectId, ref: 'Account' },
+  projectId: { type: Schema.Types.ObjectId, ref: 'Lead', immutable: true },
+  employeeId: { type: Schema.Types.ObjectId, ref: 'Account' },
+  version: Number,
+  initialUrgency: { type: String, enum: ['low', 'routine', 'medium', 'high', 'urgent', 'critical'], immutable: true },
+  events: { type: [notificationEvent], default: undefined }
+});
+ServiceRequestSchema.index({ employeeId: 1, _id: -1 });
 ServiceRequestSchema.index({ ownerId: 1, createdAt: -1 });
 
 export const ServiceRequest = mongoose.model<IServiceRequest>('ServiceRequest', ServiceRequestSchema);

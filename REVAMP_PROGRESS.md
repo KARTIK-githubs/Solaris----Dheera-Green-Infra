@@ -108,3 +108,11 @@ See [Phase 3 workflow, privacy and limitations](docs/phase-3.md). Local verifica
 ### Phase 3 merged
 
 PR #3 merged into `main` as `be7bd2ad6fa1340b9eb1a865afc8cbc2a7cbe587`. [Main CI passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46320351983), including the full test suite, TypeScript and the production build. Production access settings were left unchanged. Production MongoDB connectivity, hosted end-to-end OCR and live Groq remain outstanding.
+
+## Phase 4 · Operations workflows
+
+The `revamp/solaris-workflows` branch and PR #4 connect the signed-in dashboard to MongoDB-backed enquiries, quote revisions and decisions, installations and milestones, installation-linked maintenance and persistent in-app notices. Quote totals use explicit pricing assumptions and an immutable deterministic assessment snapshot. Access follows customer ownership and current employee assignment. The demonstration dashboard remains labelled separately.
+
+[Phase 4 workflow and verification](docs/phase-4.md) documents the APIs, state transitions, role boundaries and operational assumptions. Private documents support validated metadata and archival. Private byte storage still requires a configured provider. There is no external notification delivery. The production access controls and unresolved Phase 3 hosted requirements are unchanged.
+
+Final local verification passed with 61 automated tests against disposable MongoDB, TypeScript and the production build. A three-role Chromium smoke test covered quotation decisions through installation and service assignment. See PR #4 for GitHub CI and protected Preview results.
