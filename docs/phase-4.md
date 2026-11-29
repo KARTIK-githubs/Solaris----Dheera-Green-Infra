@@ -6,7 +6,7 @@ The signed-in dashboard reads enquiries from MongoDB. Customers can submit a roo
 
 The lead stores its customer owner, project type, locality, contact preference, requirements, optional assessment reference, assignment and stage. Use a locality and city in the form. The account email option records a preference. This milestone does not send email or disclose the customer's email address in lead responses.
 
-The normal path is New → Contacted → Qualified → Assessment → Quotation. Staff can close an active enquiry as Lost. Won is reserved for the future quote-acceptance workflow. Qualification and missing-data checks are recorded as internal follow-up notes. Customers see stage and creation events. Internal notes, staff identities and administrative change timestamps stay on staff views.
+The normal path is New → Contacted → Qualified → Assessment → Quotation. Staff can close an active enquiry as Lost. Approval moves an enquiry to Quotation. Acceptance of the current approved revision moves it to Won. Qualification and missing-data checks are recorded as internal follow-up notes. Customers see stage and creation events. Internal notes, staff identities and administrative change timestamps stay on staff views.
 
 ## API and consistency
 
@@ -20,10 +20,37 @@ The normal path is New → Contacted → Qualified → Assessment → Quotation.
 
 The existing session, origin and request checks cover the workflow routes. Creation and updates use MongoDB-backed per-account limits. The owner and request key have a unique compound index. A repeated key with the same fields returns the original lead. Reusing it with different fields returns a conflict. Assignment, stage and note changes use a version check and append history in the same MongoDB update. Invalid and stale writes do not change records. List queries use a 20-record cursor page.
 
-## Verification and continuation
+## Quotations and installations
 
-Run the targeted API suite against a disposable local MongoDB instance with `node --import tsx --test --test-name-pattern='Phase 4 enquiries' server/tests/api.test.ts`. The two enquiry cases cover ownership and assessment scope, assignment and reassignment boundaries, stage validation, private activity, repeat and concurrent submissions, conflicting updates and a database read failure followed by recovery.
+Staff prepare a draft from a linked, account-owned saved assessment. The snapshot preserves its reference, timestamp, capacity, production estimate and monthly savings estimate. The server calculates the quote in integer paise. Equipment plus installation minus discount is the taxable subtotal. Tax is rounded once from the explicitly entered basis-point rate, and a confirmed subsidy is applied after tax. Simple payback divides the quoted total by twelve months of constant estimated savings. Financing, local tariff, tax and subsidy assumptions belong in the explicit assumptions field. The quote does not infer a rate, eligibility, or financing offer.
 
-Continue with quotations on the same branch and draft PR. Use the scoped lead and linked assessment as the input boundary. Persist immutable quote revisions with explicit pricing, approvals and a revision-bound customer response before wiring installation creation. Then add installation milestones, extend the existing service request model, and connect project and ticket summaries to the workspace. Implement the in-app inbox and document metadata and authorization, keeping private bytes behind a provisioned storage dependency. The current milestone has no file storage or external notification delivery.
+Revision pricing and terms are append-only. A new draft immediately supersedes the previous revision. An independent administrator approves or rejects the current draft. The customer can accept or decline only the current approved and unexpired revision. Expiry is inclusive through the entered UTC date. Acceptance locks the quote and moves the lead to Won. Concurrent decisions use the lead's version and record the decision and notice in the same update.
 
-Local milestone verification passed with 58 automated tests, TypeScript and the production build.
+Authorized staff can start one installation from an accepted revision. Repeating the same creation returns the existing installation. Administrators can reassign its coordinator independently. Coordinator access follows the current assignment. Staff set milestone deadlines and confirm the stages in order: Planning → Site Survey → Design Review → Procurement → Installation → Inspection → Commissioning → Completed. Customers see deadlines, progress notes and history for their own installation.
+
+## Maintenance, documents and notifications
+
+Installation-linked maintenance extends the existing support collection with assignment, version, history and an installation reference. The owner can submit one request per idempotency key. Staff can change priority in scope. Administrators assign the technician. The service path is Open → Technician Assigned → In Progress → Resolved → Closed. Resolving requires a customer-visible note. The existing general support API retains its prior behavior and excludes installation-linked records, which use the stricter assignment scope.
+
+Project metadata supports PDF, PNG and JPEG filenames with matching declared types and sizes up to 6 MB. The project owner can register customer project metadata. Assigned staff and admins can register other categories. Only the creator within scope or an administrator can archive an entry. The API stores metadata only. Uploads and downloads require a configured private storage provider and a content-validation path. There are no public file URLs or file-byte endpoints, and electricity-bill OCR remains local to the browser.
+
+Notifications are persisted on the same records as the corresponding assignment, quote decision, milestone or maintenance update. The feed filters recipients and current owner or staff assignment before projecting generic messages. It returns the latest 30 notices. Email and other external delivery are outside this implementation.
+
+| Method and path | Use |
+| --- | --- |
+| `GET /api/workflows/leads/:id/quotes` | List scoped quote revisions and staff decision history. |
+| `POST /api/workflows/leads/:id/quotes` | Create an immutable pricing revision. |
+| `PATCH /api/workflows/leads/:id/quotes/:revision` | Admin approval or rejection, or customer acceptance or decline. |
+| `POST /api/workflows/leads/:id/project` | Start an installation from the accepted revision. |
+| `GET /api/workflows/projects?before=` | List scoped installations, milestones and document metadata. |
+| `PATCH /api/workflows/projects/:id` | Assign, schedule or advance a milestone. |
+| `POST /api/workflows/projects/:id/documents` | Register private metadata. |
+| `PATCH /api/workflows/projects/:id/documents/:documentId` | Archive private metadata. |
+| `POST /api/workflows/projects/:id/maintenance` | Open an installation-linked request. |
+| `GET /api/workflows/maintenance?before=` | List owned or assigned installation-linked requests. |
+| `PATCH /api/workflows/maintenance/:id` | Assign, set priority or advance a request. |
+| `GET /api/workflows/notifications` | Read only the current account's notices. |
+
+## Verification
+
+Run the targeted API suite against disposable MongoDB with `node --import tsx --test --test-name-pattern='Phase 4' server/tests/api.test.ts`. It covers ownership, assignment, invalid and conflicting transitions, quote expiry and historical prices, racing acceptances, idempotent project creation, metadata permissions, maintenance, notification isolation and sanitized database failures. Local Chromium exercised the employee draft, admin approval, customer acceptance, installation progress, metadata registration and service assignment across three sessions. See PR #4 for CI and Preview status.
