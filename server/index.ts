@@ -9,6 +9,7 @@ import { optimiserRouter } from './routes/optimiserRoutes.js';
 import { auditRouter } from './routes/auditRoutes.js';
 import { aiRouter } from './routes/aiRoutes.js';
 import { supportRouter } from './routes/supportRoutes.js';
+import { createSolarResourceLookup, resourceCoordinates } from './solarResource.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -63,6 +64,17 @@ app.use('/api', (req, res, next) => {
 app.use(express.json({ limit: '32kb' }));
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', database: { status: isDbConnected() ? 'connected' : 'disconnected' } });
+});
+
+const lookupSolarResource = createSolarResourceLookup();
+app.get('/api/solar-resource', async (req, res) => {
+  const coordinates = resourceCoordinates(req.query.latitude, req.query.longitude);
+  if (!coordinates) return res.status(400).json({ success: false, error: 'Enter valid latitude and longitude.' });
+  try {
+    return res.json({ success: true, data: await lookupSolarResource(coordinates) });
+  } catch {
+    return res.status(503).json({ success: false, error: 'Solar resource data is unavailable. Use your manual assumption.' });
+  }
 });
 
 app.use('/api/auth', authRouter);

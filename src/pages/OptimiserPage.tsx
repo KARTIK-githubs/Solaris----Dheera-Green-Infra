@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CommunityScenario } from './PhaseTwoScenario';
 import { useApp } from '../context/AppContext';
 import { ReportExportModal } from '../components/common/ReportExportModal';
 import { DualParamControl } from '../components/common/DualParamControl';
@@ -777,6 +778,8 @@ export const OptimiserPage: React.FC = () => {
           <span>Download Solver Dossier (.PDF)</span>
         </button>
       </div>
+
+      <CommunityScenario members={community.members} roofSqFt={optimisationParams.roofAreaSqFt} budget={optimisationParams.budgetCeilingInr} />
 
       <ReportExportModal
         isOpen={isExportOpen}

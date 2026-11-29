@@ -76,3 +76,20 @@ Use this file as project context. Skip completed checks and audits. Batch releva
 - The primary Vercel Production deployment for `ca8b9a2` reached Ready. Vercel Authentication remained required for All Deployments, with no active shareable bypass links. Atlas retained separate database-scoped grants for preview and production.
 - The protected production frontend and health endpoint loaded. A single fictional login returned database unavailable. Deployment logs reported the sanitized `connection_failed` category. The root cause is unverified and production database connectivity did not pass. No real customer records were used.
 - Keep production access restricted. Verify the Production secret privately, resolve the connection failure and repeat only the targeted production connectivity check. Phase 2 is on hold until that check passes.
+
+### Production database diagnosis deferred
+
+- The protected production redeploy `EeDorGRCX6XCfjkYcgC7ewXmZThb` ran after the Production secret was saved. The Vercel project lists distinct Production and branch-bound Preview secret entries. A single fictional login returned database unavailable. The deployment-scoped log reported `connection_failed`, the fallback category after DNS, authentication, TLS, timeout and network classification. The evidence does not identify which cause applies.
+- Production remains protected. Troubleshooting is paused without further redeploys, credential changes, or real customer onboarding. Preview remains the verified environment. Phase 2 is proceeding separately from merged `main` with owner authorization.
+
+## Phase 2
+
+The `revamp/solaris-engine` branch introduces a separate rooftop financial scenario and staff community allocation scenario alongside existing workflows, as well as an optional NASA POWER resource lookup. See [Phase 2 methodology](docs/phase-2.md) for formulas, assumptions and provider limitations. Existing saved assessment outputs are preserved.
+
+Local verification passed with 44 tests against the existing suites and disposable MongoDB, plus TypeScript and the production build. The live NASA POWER point response matched the units and annual-mean fields used by the integration. Phase 2 is for draft review with the production deployment unchanged.
+
+### Phase 2 independent review
+
+- The 12 targeted tests passed. The financial scenario no longer reports immediate break-even when a fully subsidised project starts with an operating deficit. Tests also cover zero capacity, fully financed projects, EMI boundaries, NPV and unusual IRR cash flows.
+- The scenario explains that NASA POWER's gridded horizontal irradiation approximates the solar resource and that roof tilt, orientation and shading require site assessment. Provider fixtures and the earlier protected Preview lookup remain the evidence for the integration.
+- Both community allocation rules passed conservation checks with uneven demand, zero and tiny budgets, multiple households and household caps. The existing optimiser and saved assessments remain unchanged. See draft PR #2 for the final repository CI result.
