@@ -1,4 +1,4 @@
-import type { SolarResource } from '../utils/solarScenario';
+import type { RooftopScenarioInput, SolarResource } from '../utils/solarScenario';
 import type { OptimisationParams, SolarCalculationResult } from '../types';
 
 export interface AccountSession {
@@ -91,6 +91,8 @@ export const apiClient = {
   getLatestAssessment: () => request<SavedAssessment | null>('/assessments/latest'),
   getAssessments: () => request<SavedAssessment[]>('/assessments'),
   getAuditLogs: () => request('/audit-logs'),
+  explainRooftop: (scenario: RooftopScenarioInput, staffDraft = false) =>
+    request<{ reply: string; isLiveModel: boolean }>('/ai/advice', 'POST', { scenario, staffDraft }),
   askAssistant: (prompt: string, context?: unknown) => request('/ai/assistant', 'POST', { prompt, context }),
   createServiceRequest: (payload: unknown) => request('/support/requests', 'POST', payload),
   getServiceRequests: (consumerNumber?: string) =>
