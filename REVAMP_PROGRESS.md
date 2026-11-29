@@ -98,3 +98,9 @@ Local verification passed with 44 tests against the existing suites and disposab
 ### Phase 2 merged
 
 PR #2 merged into main as `c0dc35ef2ec64f5fb3e20ab5d72dbb235abf35d4`. [Main CI passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46295798178). Production access settings were left unchanged. The previously documented production database issue remains deferred.
+
+## Phase 3
+
+The `revamp/solaris-ai` branch adds local PNG/JPEG OCR and text-PDF bill extraction, manual review and explicit application of bill inputs. It keeps raw bills in the browser and preserves historical assessments. Deterministic rooftop explanations and employee/admin draft summaries use the Phase 2 calculator. Groq can only select a validated advisory focus based on a fixed topic and session role.
+
+See [Phase 3 workflow, privacy and limitations](docs/phase-3.md). Local verification passed with 56 automated tests, TypeScript and the production build. Chromium verified fictional PNG, JPEG, and text-PDF extraction plus correction and confirmation. A live Groq call remains unverified. The protected production MongoDB issue remains deferred.
