@@ -14,6 +14,7 @@ export interface ApiResponse<T = any> {
   data?: T;
   error?: string;
   httpStatus?: number;
+  nextCursor?: string;
   database?: { status: string };
 }
 
@@ -72,7 +73,40 @@ async function request<T = any>(path: string, method = 'GET', payload?: unknown)
 
 export type SavedAssessment = SolarCalculationResult & { _id: string; createdAt: string };
 
+export type EnquiryInput = {
+  kind: 'rooftop' | 'community';
+  location: string;
+  contact: 'account_email' | 'in_app';
+  requirements: string;
+  assessmentId?: string;
+};
+export type Enquiry = EnquiryInput & {
+  id: string;
+  stage: string;
+  version?: number;
+  createdAt: string;
+  employeeId?: string;
+  allowedStages?: string[];
+  history?: { type: string; at: string; stage?: string; employeeId?: string; note?: string }[];
+};
+export type EnquiryAction = { employeeId: string } | { stage: string } | { note: string };
+export type EnquiryEmployee = { id: string; name: string };
+
 export const apiClient = {
+  getEnquiries: (status: string, before = '') => {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    if (before) params.set('before', before);
+    return request<Enquiry[]>('/workflows/leads?' + params);
+  },
+  getEnquiry: (id: string) => request<Enquiry>('/workflows/leads/' + encodeURIComponent(id)),
+  createEnquiry: (payload: EnquiryInput & { requestId: string }) =>
+    request<Enquiry>('/workflows/leads', 'POST', payload),
+  updateEnquiry: (id: string, version: number, action: EnquiryAction) =>
+    request<Enquiry>('/workflows/leads/' + encodeURIComponent(id), 'PATCH', { version, ...action }),
+  getEnquiryEmployees: (before = '') =>
+    request<EnquiryEmployee[]>('/workflows/employees' + (before ? '?before=' + encodeURIComponent(before) : '')),
+
   register: (name: string, email: string, password: string) =>
     request<AccountSession>('/auth/register', 'POST', { name, email, password }),
   login: (email: string, password: string) =>
