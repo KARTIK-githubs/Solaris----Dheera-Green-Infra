@@ -60,3 +60,11 @@ Use this file as project context. Skip completed checks and audits. Batch releva
 - The deployment-specific Preview request logs showed successful registration, login, logout and support requests, expected signed-out session denials and no 5xx responses in the available window. The final preview log review is complete.
 - GitHub Actions passed on `776f8fd`, and GitHub reported no merge conflict. The primary Vercel project was configured to require Vercel Authentication on All Deployments while customer onboarding safeguards are pending.
 - Production MongoDB provisioning and verification are pending. Keep PR #1 in draft and start Phase 2 only after approved merge and production verification.
+
+
+### Phase 1 production configuration verified
+
+- The primary Vercel project stores separate secret `MONGODB_URI` entries for Production and for Preview on `revamp/solaris-foundation`. Secret values were kept private.
+- Atlas confirms distinct users with `readWrite` scoped to `solaris_production` and `solaris_phase1_preview`, respectively, on the existing free `Cluster0`. The environments share the cluster and have separate database grants and secret scopes. No paid cluster was provisioned.
+- Vercel Authentication requires login for All Deployments. Keep customer onboarding restricted until email verification and password recovery are implemented.
+- Production connectivity and deployment health are scheduled for verification after the approved merge. Do not use real customer records in the verification. Phase 2 starts only once the merge and production verification succeed.
