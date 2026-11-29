@@ -1,3 +1,4 @@
+import type { SolarResource } from '../utils/solarScenario';
 import type { OptimisationParams, SolarCalculationResult } from '../types';
 
 export interface AccountSession {
@@ -36,7 +37,7 @@ export function setApiAccount(id: string | null) {
 async function request<T = any>(path: string, method = 'GET', payload?: unknown): Promise<ApiResponse<T>> {
   const headers = new Headers();
   const accountId = expectedAccountId;
-  const sessionBound = path === '/auth/logout' || (!path.startsWith('/auth/') && path !== '/health');
+  const sessionBound = path === '/auth/logout' || (!path.startsWith('/auth/') && path !== '/health' && !path.startsWith('/solar-resource?'));
   if (accountId && sessionBound) headers.set('X-Solaris-Account', accountId);
   if (method !== 'GET') headers.set('X-Solaris-Request', '1');
   if (payload !== undefined) headers.set('Content-Type', 'application/json');
@@ -79,6 +80,8 @@ export const apiClient = {
   getSession: () => request<AccountSession>('/auth/session'),
   logout: () => request('/auth/logout', 'POST'),
   checkHealth: () => request('/health'),
+  getSolarResource: (latitude: string, longitude: string) =>
+    request<SolarResource>('/solar-resource?' + new URLSearchParams({ latitude, longitude })),
   getCommunity: () => request('/community'),
   updateMemberStatus: (memberId: string, status: string) =>
     request(`/community/members/${encodeURIComponent(memberId)}/status`, 'PATCH', { status }),
