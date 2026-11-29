@@ -79,6 +79,7 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw }: Pick<Roof
           {loading ? 'Loading…' : 'Look up NASA POWER'}
         </button>
       </div>
+      <p className="text-xs">NASA POWER estimates sunlight on a flat surface for a broad area. It approximates the solar resource for this scenario. Roof tilt, orientation and shading need a site assessment.</p>
       <p className="text-xs" aria-live="polite">
         {resourceError || (resource ? `NASA POWER horizontal climatology at ${resource.latitude}, ${resource.longitude}. Retrieved ${new Date(resource.fetchedAt).toLocaleDateString('en-IN')}.`
           : 'Irradiation is a manual planning assumption. NASA POWER lookup is optional.')}
