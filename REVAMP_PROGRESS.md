@@ -43,3 +43,13 @@ Local checks used isolated MongoDB 7.0. All 37 automated checks passed (12 calcu
 - **Hold PR #1.** Deploy the diagnostic revision with the latest documentation, correlate a fictional registration with the new category and resolve the confirmed cause before repeating the full hosted suite. See the [production release and rollback checklist](docs/phase-1.md#production-release-and-rollback). Email verification and password recovery are required before enabling real customer accounts.
 
 To continue from another conversation, read this file and [setup and permissions](docs/phase-1.md) on the development branch. Review the latest checks and unresolved findings before starting Phase 2. Keep the internship and original team attribution in the README.
+
+### Phase 1 final verification
+
+- Hosted preview at `960f3eb`: correcting the Atlas URI restored connectivity. The owner confirmed signup, login, logout, assessment and support-ticket persistence, and two-account isolation.
+- Existing automated HTTP checks passed for duplicate signup, invalid login, session restoration and invalidation, customer/employee/admin permissions, and assistant rate limiting. These checks used disposable MongoDB.
+- [CI passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46189521640) on `960f3eb`, including 37 tests, TypeScript and the build. Final hosted runtime-log review remains open. Keep PR #1 in draft.
+
+## Working instructions for all six phases
+
+Use this file as project context. Skip completed checks and audits. Batch relevant work, prefer direct tools, and minimize navigation and deployments. Use targeted tests during development and full CI at closure. Fix confirmed issues and preserve essential security checks. Stop at external blockers, ask for help only when essential, and keep reports under 200 words or the requested limit.
