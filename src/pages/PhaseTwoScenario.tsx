@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useApp } from '../context/AppContext';
 import { apiClient } from '../services/apiClient';
 import type { CommunityMember } from '../types';
 import { allocateCommunity, projectRooftop, type RooftopScenarioInput, type SolarResource } from '../utils/solarScenario';
@@ -28,25 +29,38 @@ const rooftopFields: [keyof ScenarioInputs, string][] = [
   ['years', 'Projection term (years)']
 ];
 
-export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw }: Pick<RooftopScenarioInput, 'monthlyKwh' | 'roofSqFt' | 'loadLimitKw'>) {
+export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTariff }: Pick<RooftopScenarioInput, 'monthlyKwh' | 'roofSqFt' | 'loadLimitKw'> & { confirmedTariff?: number }) {
   const [values, setValues] = useState<ScenarioInputs>({
     monthlyKwh, roofSqFtPerKwp: 95, dailyIrradiationKwhM2: 4.5, performanceRatioPct: 80,
-    tariffInrPerKwh: 8.2, costInrPerKwp: 50000, subsidyInr: 0, financedPct: 0,
+    tariffInrPerKwh: confirmedTariff ?? 8.2, costInrPerKwp: 50000, subsidyInr: 0, financedPct: 0,
     interestPct: 8.5, loanMonths: 60, annualMaintenancePct: 1.2, annualTariffGrowthPct: 0,
     annualDegradationPct: 0.7, discountPct: 8, years: 20
   });
+  const { isAuthenticated, workspaceMode, currentUser } = useApp();
+  const [advisory, setAdvisory] = useState<{ key: string; reply: string }>();
+  const [advisoryLoading, setAdvisoryLoading] = useState(false);
   const [eligible, setEligible] = useState(false);
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
   const [resource, setResource] = useState<SolarResource | null>(null);
   const [loading, setLoading] = useState(false);
   const [resourceError, setResourceError] = useState('');
+  const currentInputs = { ...values, roofSqFt, loadLimitKw, subsidyEligible: eligible };
+  const advisoryKey = currentUser.id + JSON.stringify(currentInputs);
   let model: ReturnType<typeof projectRooftop> | undefined;
   let inputError = '';
   try {
-    model = projectRooftop({ ...values, roofSqFt, loadLimitKw, subsidyEligible: eligible });
+    model = projectRooftop(currentInputs);
   } catch (error) {
     inputError = error instanceof Error ? error.message : 'Check the scenario inputs.';
+  }
+
+  async function explain(staffDraft: boolean) {
+    setAdvisoryLoading(true);
+    setAdvisory(undefined);
+    const result = await apiClient.explainRooftop(currentInputs, staffDraft);
+    setAdvisory({ key: advisoryKey, reply: result.data?.reply ?? result.error ?? 'The explanation is unavailable.' });
+    setAdvisoryLoading(false);
   }
 
   async function lookup() {
@@ -108,6 +122,14 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw }: Pick<Roof
             ['Net present value', money(model.npvInr)], ['IRR', model.irrPct === null ? 'Not applicable' : `${number(model.irrPct, 2)}%`]
           ] as const).map(([label, value]) => <div key={label}><dt className="text-xs">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
         </dl>
+        {isAuthenticated && <div className="space-y-2 text-sm">
+          <button type="button" disabled={advisoryLoading} className="font-semibold underline"
+            onClick={() => void explain(false)}>Explain this scenario</button>
+          {workspaceMode === 'employee' && <button type="button" disabled={advisoryLoading} className="ml-3 font-semibold underline"
+            onClick={() => void explain(true)}>Draft staff summary</button>}
+          {advisoryLoading && <p role="status">Preparing an explanation…</p>}
+          {advisory?.key === advisoryKey && <p role="status" className="whitespace-pre-wrap rounded bg-white p-3">{advisory.reply}</p>}
+        </div>}
         <div className="overflow-x-auto rounded bg-white p-2">
           <table className="w-full whitespace-nowrap text-left text-xs">
             <caption className="pb-2 text-left font-semibold">Estimated annual cash flows</caption>
