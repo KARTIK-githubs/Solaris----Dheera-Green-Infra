@@ -1,3 +1,5 @@
+import { ChartPie, FileText, Printer, Sun, Table2, UsersRound, X, Zap } from 'lucide-react';
+import { WorkspaceDialog } from './WorkspaceDialog';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { SOLAR_METRICS } from '../../utils/solarCalculations';
@@ -75,15 +77,15 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+    <WorkspaceDialog labelledBy="report-export-heading" onDismiss={onClose}>
       <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden border border-[#c0c8c5]/40 flex flex-col max-h-[90vh]">
         
         {/* Header */}
         <div className="p-4 bg-[#103d35] text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[22px] text-[#f6bd4f]">description</span>
+            <span className="text-[22px] text-[#f6bd4f]"><FileText size={22} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             <div>
-              <h3 className="font-headline font-bold text-base">Dheera Green Infra — Solar Planning Dossier</h3>
+              <h3 id="report-export-heading" className="font-headline font-bold text-base">Dheera Green Infra — Solar Planning Dossier</h3>
               <p className="text-[11px] text-[#7ca89d]">Analytical feasibility assessment &amp; DERC VNM framework</p>
             </div>
           </div>
@@ -91,7 +93,7 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            <span className="text-[18px]"><X size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
           </button>
         </div>
 
@@ -111,7 +113,7 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px] text-[#006b57]">wb_sunny</span>
+                  <span className="text-[16px] text-[#006b57]"><Sun size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                   <span>Solar Feasibility</span>
                 </div>
                 <span className="text-[10px] text-[#717976] block mt-0.5">Capacity, payback, ROI</span>
@@ -127,7 +129,7 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px] text-[#006b57]">groups</span>
+                  <span className="text-[16px] text-[#006b57]"><UsersRound size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                   <span>Community Roster</span>
                 </div>
                 <span className="text-[10px] text-[#717976] block mt-0.5">Members, shares, funding</span>
@@ -143,7 +145,7 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px] text-[#006b57]">bolt</span>
+                  <span className="text-[16px] text-[#006b57]"><Zap size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                   <span>Optimiser Results</span>
                 </div>
                 <span className="text-[10px] text-[#717976] block mt-0.5">Linear solver output &amp; stress</span>
@@ -159,7 +161,7 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px] text-[#006b57]">pie_chart</span>
+                  <span className="text-[16px] text-[#006b57]"><ChartPie size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                   <span>Credit Allocation</span>
                 </div>
                 <span className="text-[10px] text-[#717976] block mt-0.5">100% reconciled ledger</span>
@@ -195,13 +197,13 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="p-3.5 bg-[#f4faff] border-t border-[#e2f0f9] flex items-center justify-between">
+        <div className="p-3.5 bg-[#f4faff] border-t border-[#e2f0f9] flex flex-wrap items-center justify-between gap-2">
           <button
             onClick={handleDownloadCsv}
             disabled={downloading}
             className="px-3.5 py-2 rounded-lg border border-[#006b57] text-[#006b57] hover:bg-[#e8f6ff] font-semibold text-xs transition-colors flex items-center gap-1.5"
           >
-            <span className="material-symbols-outlined text-[16px]">table_chart</span>
+            <span className="text-[16px]"><Table2 size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             <span>Export CSV</span>
           </button>
 
@@ -216,13 +218,13 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
               onClick={handlePrint}
               className="px-4 py-2 rounded-lg bg-[#006b57] text-white font-headline text-xs font-bold shadow-md hover:bg-[#002620] transition-colors flex items-center gap-1.5"
             >
-              <span className="material-symbols-outlined text-[16px]">print</span>
+              <span className="text-[16px]"><Printer size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <span>Print / Save PDF</span>
             </button>
           </div>
         </div>
 
       </div>
-    </div>
+    </WorkspaceDialog>
   );
 };
