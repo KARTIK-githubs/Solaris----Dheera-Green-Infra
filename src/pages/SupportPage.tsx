@@ -1,3 +1,4 @@
+import { CircleAlert, CircleCheck, ClipboardPlus, CloudOff, History, RefreshCw, Send } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { apiClient } from '../services/apiClient';
@@ -41,7 +42,7 @@ export const SupportPage: React.FC = () => {
   // Staff action state
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [newStatus, setNewStatus] = useState<ServiceTicket['status']>('in_progress');
-  const [assignedEngineer, setAssignedEngineer] = useState('Er. Ankit Sharma');
+  const [assignedEngineer, setAssignedEngineer] = useState('');
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -142,83 +143,44 @@ export const SupportPage: React.FC = () => {
   return (
     <div className="flex flex-col w-full px-4 pb-16 space-y-6 max-w-5xl mx-auto animate-in fade-in">
       
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-b border-[#e2f0f9] pb-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#9af4d8]/60 text-[#00725d] text-[11px] font-semibold mb-1">
-            <span className="material-symbols-outlined text-[14px]">support_agent</span>
-            <span>Dheera Green O&amp;M Support Desk · SLA 24 Hours</span>
-          </div>
-          <h1 className="font-headline text-2xl sm:text-3xl text-[#002620] tracking-tight font-bold">
-            {workspaceMode === 'customer' ? 'Maintenance & Customer Support' : 'Dheera Green Service Tickets Queue'}
-          </h1>
-          <p className="text-xs sm:text-sm text-[#404846]">
-            {workspaceMode === 'customer'
-              ? 'Schedule routine panel cleaning, request technician inspection, or report net-metering discrepancies directly to Dheera Green Infra.'
-              : 'Central operations dispatch desk for reviewing customer service requests, assigning field engineers, and updating ticket lifecycles.'}
-          </p>
-        </div>
-
-        {/* Contact Strip */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <a
-            href="tel:+911149827100"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#c0c8c5]/60 hover:bg-[#f4faff] text-xs font-semibold text-[#002620] shadow-sm transition-colors"
-          >
-            <span className="material-symbols-outlined text-[16px] text-[#006b57]">phone_in_talk</span>
-            <span>+91 11 4982 7100</span>
-          </a>
-        </div>
-      </div>
-
-      {/* Emergency Assistance Notice */}
-      <div className="bg-[#f4faff] border border-[#e2f0f9] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-        <div className="flex items-start gap-2.5">
-          <span className="material-symbols-outlined text-[#006b57] text-[20px] shrink-0 mt-0.5">handyman</span>
-          <div>
-            <strong className="text-[#002620] block">5-Year Comprehensive Warranty Active</strong>
-            <span className="text-[#404846]">
-              All routine maintenance visits, inverter firmware diagnostics, and bi-annual panel soiling wash are included with zero service fee under your Dheera Green contract.
-            </span>
-          </div>
-        </div>
-        <span className="px-2.5 py-1 rounded bg-[#d1fae5] text-[#065f46] font-bold text-[11px] shrink-0 self-start sm:self-auto">
-          Zero Out-of-Pocket Fee
-        </span>
-      </div>
+      <header className="sol-assessment-heading">
+        <p className="sol-kicker"><span /> Service workspace</p>
+        <h1>{workspaceMode === 'customer' ? 'Maintenance and support' : 'General service queue'}</h1>
+        <p>Use this screen for general service requests. Installation-linked maintenance is available in your solar workspace.</p>
+      </header>
 
       {/* Form & List Section */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* Customer Ticket Submission Form */}
         {workspaceMode === 'customer' && (
-          <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-[#e2f0f9] shadow-sm space-y-4">
+          <div className="lg:col-span-5 sol-panel space-y-4">
             <h2 className="font-headline text-base font-bold text-[#002620] flex items-center gap-2">
-              <span className="material-symbols-outlined text-[#006b57]">add_task</span>
+              <span className="text-[#006b57]"><ClipboardPlus size={17} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <span>Submit a Service Request</span>
             </h2>
 
             {successMessage && (
-              <div className="p-3 bg-[#ecfdf5] border border-[#a7f3d0] rounded-xl text-xs text-[#065f46] flex items-start gap-2">
-                <span className="material-symbols-outlined text-[18px] shrink-0 text-[#059669]">check_circle</span>
+              <div role="status" className="p-3 bg-[#ecfdf5] border border-[#a7f3d0] rounded-xl text-xs text-[#065f46] flex items-start gap-2">
+                <span className="text-[18px] shrink-0 text-[#059669]"><CircleCheck size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                 <span>{successMessage}</span>
               </div>
             )}
 
             {errorMessage && (
-              <div className="p-3 bg-[#fef2f2] border border-[#fecaca] rounded-xl text-xs text-[#991b1b] flex items-start gap-2">
-                <span className="material-symbols-outlined text-[18px] shrink-0 text-[#dc2626]">error</span>
+              <div role="alert" className="p-3 bg-[#fef2f2] border border-[#fecaca] rounded-xl text-xs text-[#991b1b] flex items-start gap-2">
+                <span className="text-[18px] shrink-0 text-[#dc2626]"><CircleAlert size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                 <span>{errorMessage}</span>
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-semibold text-[#002620] mb-1">Service Category</label>
+                <label htmlFor="service-category" className="sol-field-label">Service Category</label>
                 <select
-                  value={category}
+                  id="service-category" value={category}
                   onChange={(e) => setCategory(e.target.value as ServiceTicket['category'])}
-                  className="w-full px-3 py-2 rounded-lg border border-[#cbd2ca] bg-white text-xs text-[#002620] focus:outline-none focus:ring-1 focus:ring-[#006b57]"
+                  className="sol-field"
                 >
                   <option value="panel_cleaning">Scheduled Panel Cleaning &amp; Soiling Wash</option>
                   <option value="inverter_inspection">Inverter Fault or Generation Anomaly</option>
@@ -230,37 +192,37 @@ export const SupportPage: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-[#002620] mb-1">Urgency</label>
+                  <label htmlFor="service-urgency" className="sol-field-label">Urgency</label>
                   <select
-                    value={urgency}
+                    id="service-urgency" value={urgency}
                     onChange={(e) => setUrgency(e.target.value as ServiceTicket['urgency'])}
-                    className="w-full px-3 py-2 rounded-lg border border-[#cbd2ca] bg-white text-xs text-[#002620] focus:outline-none focus:ring-1 focus:ring-[#006b57]"
+                    className="sol-field"
                   >
-                    <option value="routine">Routine (3–5 Days)</option>
-                    <option value="medium">Medium (48 Hours)</option>
-                    <option value="urgent">Urgent (24 Hours)</option>
+                    <option value="routine">Routine</option>
+                    <option value="medium">Medium</option>
+                    <option value="urgent">Urgent</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#002620] mb-1">Preferred Date</label>
+                  <label htmlFor="service-preferredDate" className="sol-field-label">Preferred Date</label>
                   <input
                     type="date"
-                    value={preferredDate}
+                    id="service-preferredDate" value={preferredDate}
                     onChange={(e) => setPreferredDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#cbd2ca] bg-white text-xs text-[#002620] focus:outline-none focus:ring-1 focus:ring-[#006b57]"
+                    className="sol-field"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-[#002620] mb-1">Description &amp; Observed Symptoms</label>
+                <label htmlFor="service-description" className="sol-field-label">Description &amp; Observed Symptoms</label>
                 <textarea
                   rows={3}
                   maxLength={2000}
-                  value={description}
+                  id="service-description" value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="e.g. Inverter LED blinking yellow, or request seasonal panel cleaning after dust storm..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#cbd2ca] bg-white text-xs text-[#002620] focus:outline-none focus:ring-1 focus:ring-[#006b57]"
+                  className="sol-field"
                 />
               </div>
 
@@ -291,7 +253,7 @@ export const SupportPage: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <span className="material-symbols-outlined text-[16px]">send</span>
+                    <span className="text-[16px]"><Send size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                     <span>Dispatch Service Ticket</span>
                   </>
                 )}
@@ -301,43 +263,43 @@ export const SupportPage: React.FC = () => {
         )}
 
         {/* Tickets History / Staff Dispatch Board */}
-        <div className={`${workspaceMode === 'customer' ? 'lg:col-span-7' : 'lg:col-span-12'} bg-white p-5 rounded-2xl border border-[#e2f0f9] shadow-sm space-y-4`}>
+        <div className={`${workspaceMode === 'customer' ? 'lg:col-span-7' : 'lg:col-span-12'} sol-panel space-y-4`}>
           <div className="flex items-center justify-between">
             <h2 className="font-headline text-base font-bold text-[#002620] flex items-center gap-2">
-              <span className="material-symbols-outlined text-[#006b57]">history</span>
+              <span className="text-[#006b57]"><History size={17} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <span>{workspaceMode === 'customer' ? 'Your Service Ticket History' : 'All Customer Service Tickets (Persisted)'}</span>
             </h2>
             <button
               onClick={fetchTickets}
               disabled={loading}
               className="p-1.5 rounded-lg text-[#717976] hover:bg-[#f4faff] hover:text-[#002620] transition-colors"
-              title="Refresh tickets"
+              title="Refresh tickets" aria-label="Refresh tickets"
             >
-              <span className={`material-symbols-outlined text-[18px] ${loading ? 'animate-spin' : ''}`}>sync</span>
+              <span className={`text-[18px] ${loading ? 'animate-spin' : ''}`}><RefreshCw size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             </button>
           </div>
 
           {loading ? (
-            <div className="p-8 text-center text-xs text-[#717976] bg-[#fbfbf9] rounded-xl border border-[#cbd2ca] flex items-center justify-center gap-2">
-              <span className="material-symbols-outlined text-[20px] animate-spin text-[#006b57]">sync</span>
+            <div role="status" className="p-8 text-center text-xs text-[#717976] bg-[#fbfbf9] rounded-xl border border-[#cbd2ca] flex items-center justify-center gap-2">
+              <span className="text-[20px] animate-spin text-[#006b57]"><RefreshCw size={20} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <span>Loading service requests from database...</span>
             </div>
           ) : loadError ? (
-            <div className="p-4 bg-[#fef2f2] border border-[#fecaca] rounded-xl text-xs text-[#991b1b] flex items-start gap-2.5">
-              <span className="material-symbols-outlined text-[20px] shrink-0 text-[#dc2626]">cloud_off</span>
+            <div role="alert" className="p-4 bg-[#fef2f2] border border-[#fecaca] rounded-xl text-xs text-[#991b1b] flex items-start gap-2.5">
+              <span className="text-[20px] shrink-0 text-[#dc2626]"><CloudOff size={20} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <div>
                 <strong className="block font-semibold">Service Database Offline</strong>
                 <p className="mt-0.5 text-[11px] leading-relaxed">{loadError}</p>
                 <p className="mt-1 text-[10px] text-[#7f1d1d]">
-                  Service ticket persistence requires a running MongoDB instance. Start MongoDB on 127.0.0.1:27017 to synchronize tickets.
+                  Use Refresh tickets to try again.
                 </p>
               </div>
             </div>
           ) : tickets.length === 0 ? (
             <div className="p-8 text-center text-xs text-[#717976] bg-[#fbfbf9] rounded-xl border border-dashed border-[#cbd2ca]">
-              <span className="material-symbols-outlined text-[32px] text-[#006b57] mb-2 block">task_alt</span>
+              <span className="text-[32px] text-[#006b57] mb-2 block"><CircleCheck size={32} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <strong>No open service requests found.</strong>
-              <p className="mt-1">Your 6.8 kWp solar system is operating normally with zero pending maintenance orders.</p>
+              <p className="mt-1">General service requests will appear here after submission.</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -348,8 +310,8 @@ export const SupportPage: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-[#002620]">{t.ticketId}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold text-[#002620] break-all">{t.ticketId}</span>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
                           ['resolved', 'closed'].includes(t.status)
                             ? 'bg-[#d1fae5] text-[#065f46]'
@@ -377,7 +339,7 @@ export const SupportPage: React.FC = () => {
                       Customer: <strong className="text-[#002620]">{t.customerName}</strong> (CA #{t.consumerNumber})
                     </div>
                     <div>
-                      Assigned Lead: <strong className="text-[#006b57]">{t.assignedEngineer || 'Dheera Green Dispatch'}</strong>
+                      Assigned Lead: <strong className="text-[#006b57]">{t.assignedEngineer || 'Unassigned'}</strong>
                     </div>
                   </div>
 
@@ -394,9 +356,9 @@ export const SupportPage: React.FC = () => {
                         <div className="w-full space-y-2 pt-1">
                           <div className="grid grid-cols-2 gap-2">
                             <select
-                              value={newStatus}
+                              aria-label="Ticket status" value={newStatus}
                               onChange={(e) => setNewStatus(e.target.value as ServiceTicket['status'])}
-                              className="px-2 py-1 rounded border border-[#cbd2ca] bg-white text-xs"
+                              className="sol-field"
                             >
                               <option value="open">Open</option>
                               <option value="in_progress">In Progress</option>
@@ -405,18 +367,18 @@ export const SupportPage: React.FC = () => {
                             </select>
                             <input
                               type="text"
-                              value={assignedEngineer}
+                              aria-label="Assigned engineer" value={assignedEngineer}
                               onChange={(e) => setAssignedEngineer(e.target.value)}
                               placeholder="Assigned Engineer"
-                              className="px-2 py-1 rounded border border-[#cbd2ca] bg-white text-xs"
+                              className="sol-field"
                             />
                           </div>
                           <input
                             type="text"
-                            value={resolutionNotes}
+                            aria-label="Resolution notes" value={resolutionNotes}
                             onChange={(e) => setResolutionNotes(e.target.value)}
                             placeholder="Resolution notes or dispatch ETA..."
-                            className="w-full px-2 py-1 rounded border border-[#cbd2ca] bg-white text-xs"
+                            className="sol-field"
                           />
                           <div className="flex justify-end gap-2">
                             <button
@@ -438,7 +400,7 @@ export const SupportPage: React.FC = () => {
                           onClick={() => {
                             setSelectedTicketId(t.ticketId);
                             setNewStatus(t.status);
-                            setAssignedEngineer(t.assignedEngineer || 'Er. Ankit Sharma');
+                            setAssignedEngineer(t.assignedEngineer || '');
                             setResolutionNotes(t.resolutionNotes || '');
                           }}
                           className="px-2.5 py-1 rounded bg-[#e2f0f9] hover:bg-[#c0c8c5]/40 text-[#002620] font-semibold text-[11px] transition-colors"

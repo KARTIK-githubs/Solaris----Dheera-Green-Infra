@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useApp } from '../context/AppContext';
 import { ArrowDown, ArrowRight, ClipboardList, LifeBuoy, PanelsTopLeft, Sparkles } from 'lucide-react';
 import { OperationsPanel, QuotePanel } from './OperationsPanel';
+import type { OperationsSummary } from '../services/operations';
 import {
   apiClient, type AccountSession, type Enquiry, type EnquiryAction,
   type EnquiryEmployee, type EnquiryInput, type SavedAssessment
@@ -159,6 +160,9 @@ function EnquiryDetails({ row, role, update, refresh, workflowChanged }: {
 export function EnquiriesPage({ account }: { account: AccountSession }) {
   const { navigateTo, setIsAiModalOpen } = useApp();
   const [assessments, setAssessments] = useState<SavedAssessment[]>([]);
+  const [summary, setSummary] = useState<OperationsSummary>();
+  const [summaryError, setSummaryError] = useState('');
+  const [quoteSelection, setQuoteSelection] = useState(false);
   const [assessmentError, setAssessmentError] = useState('');
   const [rows, setRows] = useState<Enquiry[]>([]);
   const [cursor, setCursor] = useState<string>();
@@ -172,6 +176,21 @@ export function EnquiriesPage({ account }: { account: AccountSession }) {
   const [reload, setReload] = useState(0);
   const [operationRevision, setOperationRevision] = useState(0);
   const customer = account.role === 'customer';
+
+  useEffect(() => {
+    let active = true;
+    void apiClient.getOperationsSummary().then(result => {
+      if (!active) return;
+      if (result.success && result.data) {
+        setSummary(result.data);
+        setSummaryError('');
+      } else {
+        setSummary(undefined);
+        setSummaryError(result.error ?? 'Unable to load the workspace summary.');
+      }
+    });
+    return () => { active = false; };
+  }, [operationRevision]);
 
   useEffect(() => {
     if (!customer) return;
@@ -220,7 +239,8 @@ export function EnquiriesPage({ account }: { account: AccountSession }) {
     } else setError(result.error ?? 'Unable to load more enquiries.');
   }
 
-  async function open(id: string) {
+  async function open(id: string, fromQuotes = false) {
+    setQuoteSelection(fromQuotes);
     setDetailPending(true);
     setDetailError('');
     setDetails(undefined);
@@ -231,6 +251,7 @@ export function EnquiriesPage({ account }: { account: AccountSession }) {
   }
 
   function update(row: Enquiry) {
+    setOperationRevision(value => value + 1);
     setDetails(row);
     setRows(previous => previous.flatMap(item => item.id !== row.id ? [item] : !status || status === row.stage ? [row] : []));
   }
@@ -256,6 +277,19 @@ export function EnquiriesPage({ account }: { account: AccountSession }) {
     panel?.scrollIntoView({ block: 'start' });
   }
 
+  const stageCount = (...included: string[]) => (summary?.pipeline ?? []).reduce((total, item) =>
+    total + (included.length === 0 || included.includes(item.stage) ? item.count : 0), 0);
+  const quoteTitle = customer ? 'Quotes to review' : account.role === 'admin' ? 'Quotes awaiting approval' : 'Pending quote drafts';
+  const metrics = summary ? [
+    customer ? ['Saved assessments', summary.assessments ?? 0, 'workspace-assessments'] as const
+      : account.role === 'admin' ? ['Unassigned active leads', summary.unassigned ?? 0, 'workspace-leads'] as const
+        : ['Leads to contact or qualify', stageCount('new', 'contacted'), 'workspace-leads'] as const,
+    [customer ? 'My enquiries' : account.role === 'admin' ? 'Enquiries in pipeline' : 'Assigned leads', stageCount(), 'workspace-leads'] as const,
+    [quoteTitle, summary.pendingQuotes, 'workspace-quotes'] as const,
+    ['Active installations', summary.activeInstallations, 'workspace-installations'] as const,
+    ['Open service requests', summary.openMaintenance, 'workspace-maintenance'] as const
+  ] : [];
+
   return <div className="sol-wrap sol-workspace space-y-5 pb-8">
     <header className="sol-work-heading">
       <p className="sol-kicker"><span /> {customer ? 'Customer workspace' : account.role === 'admin' ? 'Administrator workspace' : 'Staff workspace'}</p>
@@ -279,9 +313,42 @@ export function EnquiriesPage({ account }: { account: AccountSession }) {
         {label} <ArrowDown size={14} aria-hidden="true" />
       </button>)}
     </nav>
+    {summaryError && <p role="alert" className="sol-form-error">{summaryError}{' '}
+      <button type="button" className={link} onClick={() => setOperationRevision(value => value + 1)}>Retry summary</button>
+    </p>}
+    {!summary && !summaryError && <p role="status">Loading workspace summary…</p>}
+    {summary && <section className="sol-metric-grid" aria-label="Workspace summary">
+      {metrics.map(([title, value, id]) => <button type="button" key={title} className="sol-metric" onClick={() => jump(id)}>
+        <strong>{value.toLocaleString('en-IN')}</strong><span>{title}</span>
+      </button>)}
+    </section>}
+    {summary && <section className={panel} id="workspace-quotes" tabIndex={-1} aria-labelledby="workspace-quotes-heading">
+      <h2 className="sol-panel-title" id="workspace-quotes-heading">{quoteTitle}</h2>
+      {!summary.quoteQueue.length && <p className="sol-empty">No current quotations in this queue.</p>}
+      {!!summary.quoteQueue.length && <ul>
+        {summary.quoteQueue.map(quote => <li key={quote.id} className="sol-work-row">
+          <button className="sol-work-row-trigger" type="button" disabled={detailPending}
+            aria-expanded={quoteSelection && details?.id === quote.id} onClick={() => {
+              if (quoteSelection && details?.id === quote.id) setDetails(undefined);
+              else void open(quote.id, true);
+            }}>
+            <span className="font-semibold break-words">{quote.location}</span>
+            <span className="text-sm">Revision {quote.revision} · through {quote.validThrough} UTC</span>
+          </button>
+        </li>)}
+      </ul>}
+      {quoteSelection && detailPending && <p role="status">Loading quotation…</p>}
+      {quoteSelection && detailError && <p role="alert">{detailError}</p>}
+      {quoteSelection && details && <div className="space-y-2">
+        <h3 className="font-bold">Quotation for {details.location}</h3>
+        <QuotePanel leadId={details.id} role={account.role} changed={() => void workflowChanged(details.id)} />
+      </div>}
+      {summary.pendingQuotes > summary.quoteQueue.length && <p className="text-sm text-[var(--sol-muted)]">Showing the eight closest expiry dates. Browse all enquiries below.</p>}
+    </section>}
     {customer && <NewEnquiry assessments={assessments} onCreated={() => {
       setNotice('Enquiry submitted.');
       refreshList('');
+      setOperationRevision(value => value + 1);
     }} />}
     {notice && <p role="status">{notice}</p>}
     <section className={panel} id="workspace-leads" tabIndex={-1} aria-label="Solar enquiries">
@@ -293,21 +360,27 @@ export function EnquiriesPage({ account }: { account: AccountSession }) {
       </div>
       {loading && <p role="status">Loading enquiries…</p>}
       {error && <p role="alert">{error} <button className={link} disabled={loading} onClick={() => refreshList()}>Refresh list</button></p>}
+      {account.role === 'admin' && summary && <ul className="flex flex-wrap gap-2" aria-label="Pipeline by stage">
+        {stages.map(stage => <li key={stage}><button type="button" className="sol-button sol-button-outline"
+          aria-pressed={status === stage} disabled={loading} onClick={() => refreshList(status === stage ? '' : stage)}>
+          {label(stage)} · {stageCount(stage)}
+        </button></li>)}
+      </ul>}
       {!loading && !error && !rows.length && <p className="sol-empty">No enquiries in this view.</p>}
       <ul className="space-y-3">
         {rows.map(row => <li key={row.id} className="sol-work-row space-y-2">
-          <button type="button" className="sol-work-row-trigger" aria-expanded={details?.id === row.id} disabled={detailPending} onClick={() => details?.id === row.id ? setDetails(undefined) : void open(row.id)}>
+          <button type="button" className="sol-work-row-trigger" aria-expanded={!quoteSelection && details?.id === row.id} disabled={detailPending} onClick={() => !quoteSelection && details?.id === row.id ? setDetails(undefined) : void open(row.id)}>
             <span className="font-semibold break-words">{label(row.kind)} · {row.location}</span>
             <span className="flex flex-wrap items-center gap-2 text-sm"><span className="sol-status">{label(row.stage)}</span> {day(row.createdAt)}</span>
           </button>
-          {details?.id === row.id && <EnquiryDetails row={details} role={account.role} update={update} refresh={() => void open(row.id)} workflowChanged={() => void workflowChanged(row.id)} />}
+          {!quoteSelection && details?.id === row.id && <EnquiryDetails row={details} role={account.role} update={update} refresh={() => void open(row.id)} workflowChanged={() => void workflowChanged(row.id)} />}
         </li>)}
       </ul>
-      {detailPending && <p role="status">Loading enquiry details…</p>}
-      {detailError && <p role="alert">{detailError}</p>}
+      {!quoteSelection && detailPending && <p role="status">Loading enquiry details…</p>}
+      {!quoteSelection && detailError && <p role="alert">{detailError}</p>}
       {cursor && <button className={link} onClick={loadMore} disabled={loading}>Load more enquiries</button>}
     </section>
-    <OperationsPanel role={account.role} revision={operationRevision} />
+    <OperationsPanel role={account.role} revision={operationRevision} onChanged={() => setOperationRevision(value => value + 1)} />
     {customer && <section className={panel} id="workspace-assessments" tabIndex={-1}>
       <h2 className="sol-panel-title">Saved assessments</h2>
       {assessmentError && <p role="alert">{assessmentError}</p>}

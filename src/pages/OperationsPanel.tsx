@@ -15,8 +15,8 @@ const formText = (form: FormData, key: string) => String(form.get(key) || '');
 
 function ActivityList({ items }: { items: Activity[] }) {
   if (!items.length) return null;
-  return <ul className="space-y-1 text-sm">
-    {items.slice().reverse().map((item, index) => <li key={item.at + index}>{dateTime(item.at)} · {item.message}</li>)}
+  return <ul className="sol-timeline text-sm">
+    {items.slice().reverse().map((item, index) => <li key={item.at + index}><time dateTime={item.at}>{dateTime(item.at)}</time><p>{item.message}</p></li>)}
   </ul>;
 }
 
@@ -78,6 +78,18 @@ export function QuotePanel({ leadId, role, changed }: { leadId: string; role: Ro
   return <section className={rowStyle} aria-label="Quotations">
     <h3 className="font-bold">Quotations</h3>
     {!book && !error && <p role="status">Loading quotations…</p>}
+    {book && book.revisions.length > 1 && <div className="sol-table-scroll" role="region" aria-label="Quotation revision comparison" tabIndex={0}>
+      <table className="w-full text-left text-sm">
+        <caption className="p-2 text-left font-bold">Compare quotation revisions</caption>
+        <thead><tr>{['Revision', 'Status', 'Total (₹)', 'Capacity (kWp)', 'Valid through (UTC)'].map(column =>
+          <th key={column} scope="col" className="p-2">{column}</th>)}</tr></thead>
+        <tbody>{book.revisions.slice().reverse().map(quote => <tr key={quote.revision} className="border-t border-[var(--sol-line)]">
+          <th scope="row" className="p-2">{quote.revision}</th><td className="p-2">{label(quote.state)}</td>
+          <td className="p-2 whitespace-nowrap">{asRupees(quote.totalPaise)}</td><td className="p-2">{quote.assessment.capacityKw}</td>
+          <td className="p-2 whitespace-nowrap"><time dateTime={quote.validThrough}>{quote.validThrough}</time></td>
+        </tr>)}</tbody>
+      </table>
+    </div>}
     {book && !book.revisions.length && <p>{role === 'customer' ? 'No approved quotation yet.' : 'No quotation revisions yet.'}</p>}
     {book && book.revisions.slice().reverse().map(quote => <details className={rowStyle} key={quote.revision} open={quote.state !== 'superseded' || undefined}>
       <summary className="cursor-pointer font-semibold">Revision {quote.revision} · {label(quote.state)} · {asRupees(quote.totalPaise)}</summary>
@@ -186,10 +198,11 @@ function InstallationDetails({ project, role, changed, serviceChanged }: {
   return <details className={rowStyle}>
     <summary className="cursor-pointer font-semibold">{project.location} · {label(project.stage)}</summary>
     <p>Accepted quotation revision {project.revision}</p>
+    {next && <p className="sol-status w-fit">Next milestone: {label(next.stage)}{next.due ? ' · due ' + next.due : ''}</p>}
     <h4 className="font-semibold">Milestones</h4>
-    <ol className="space-y-1 text-sm">
-      {project.milestones.map(item => <li key={item.stage} className="break-words">
-        {label(item.stage)}{item.reachedAt && ' · reached ' + dateTime(item.reachedAt)}{item.due && ' · due ' + item.due}
+    <ol className="sol-timeline text-sm">
+      {project.milestones.map(item => <li key={item.stage} className="break-words" aria-current={item.stage === project.stage ? 'step' : undefined}>
+        {label(item.stage)}{item.reachedAt && <> · reached <time dateTime={item.reachedAt}>{dateTime(item.reachedAt)}</time></>}{item.due && <> · due <time dateTime={item.due}>{item.due}</time></>}
         {item.update && <p className="whitespace-pre-wrap">{item.update}</p>}
       </li>)}
     </ol>
@@ -333,20 +346,21 @@ function Section<T extends { id: string }>({ id, title, empty, request, revision
   </section>;
 }
 
-export function OperationsPanel({ role, revision }: { role: Role; revision: number }) {
-  const [refresh, setRefresh] = useState(0);
-  const reload = () => setRefresh(value => value + 1);
-  const serviceChanged = () => reload();
-  const notice = (item: Notice) => <p className="text-sm">{dateTime(item.at)} · {item.message}</p>;
+export function OperationsPanel({ role, revision, onChanged }: { role: Role; revision: number; onChanged: () => void }) {
+  const notice = (item: Notice) => <article className="sol-work-row text-sm">
+    <h3 className="font-semibold">{label(item.source)}</h3>
+    <time dateTime={item.at} className="text-xs text-[var(--sol-muted)]">{dateTime(item.at)}</time>
+    <p className="mt-1 break-words">{item.message}</p>
+  </article>;
   return <>
-    <div><button className={link} onClick={reload}>Refresh operations</button></div>
-    <Section id="workspace-installations" title="Installations and milestones" empty="No installations in this view." request={apiClient.getInstallations} revision={revision + refresh}>
-      {(project, changed) => <InstallationDetails project={project} role={role} changed={changed} serviceChanged={serviceChanged} />}
+    <div><button className={link} onClick={onChanged}>Refresh operations</button></div>
+    <Section id="workspace-installations" title="Installations and milestones" empty="No installations in this view." request={apiClient.getInstallations} revision={revision}>
+      {(project, changed) => <InstallationDetails project={project} role={role} changed={row => { changed(row); onChanged(); }} serviceChanged={onChanged} />}
     </Section>
-    <Section id="workspace-maintenance" title="Installation service requests" empty="No installation service requests in this view." request={apiClient.getMaintenance} revision={revision + refresh}>
-      {(ticket, changed) => <MaintenanceDetails ticket={ticket} role={role} changed={changed} />}
+    <Section id="workspace-maintenance" title="Installation service requests" empty="No installation service requests in this view." request={apiClient.getMaintenance} revision={revision}>
+      {(ticket, changed) => <MaintenanceDetails ticket={ticket} role={role} changed={row => { changed(row); onChanged(); }} />}
     </Section>
-    <Section id="workspace-notices" title="Notifications" empty="No notifications yet." request={apiClient.getNotifications} revision={revision + refresh}>
+    <Section id="workspace-notices" title="Notifications" empty="No notifications yet." request={apiClient.getNotifications} revision={revision}>
       {notice}
     </Section>
   </>;

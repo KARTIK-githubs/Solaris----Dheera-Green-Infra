@@ -1,3 +1,5 @@
+import { CircleCheck, CircleX, ClipboardCheck, RefreshCw, Search, Server, ShieldCheck, Terminal, TriangleAlert, UsersRound } from 'lucide-react';
+import { WorkspaceDialog } from '../components/common/WorkspaceDialog';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { AlertBanner } from '../components/common/AlertBanner';
@@ -136,29 +138,11 @@ export const AdminPage: React.FC = () => {
   return (
     <div className="flex flex-col w-full pb-16 max-w-5xl mx-auto px-4 space-y-6 animate-in fade-in">
       
-      {/* Page Header */}
-      <div className="pt-2 border-b border-[#D6DFD8] pb-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#FFDEA7] text-[#422000] text-[11px] font-mono font-bold tracking-wider uppercase mb-1.5 border border-[#D9822B]/40">
-              <span className="material-symbols-outlined text-[14px]">admin_panel_settings</span>
-              <span>Prototype Administration &amp; Verification Console</span>
-            </div>
-            <h1 className="font-headline text-2xl sm:text-3xl font-bold text-[#002620] tracking-tight">
-              Prototype Administration &amp; Verification Console
-            </h1>
-            <p className="text-xs sm:text-sm text-[#404846] mt-1 max-w-2xl leading-relaxed">
-              Administrative inspection console for append-only audit trails, MongoDB persistence diagnostics, synthetic cohort lifecycle management, and in-browser engineering test verifications.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 self-start sm:self-center">
-            <span className="px-2.5 py-1 rounded bg-[#E1EBE6] text-[#0F2D24] text-xs font-mono font-bold border border-[#0F2D24]/20">
-              Prototype Mode
-            </span>
-          </div>
-        </div>
-      </div>
+      <header className="sol-assessment-heading">
+        <p className="sol-kicker"><span /> Administration</p>
+        <h1>Audit and system administration</h1>
+        <p>Review persisted audit events, check service health and manage the demonstration cohort.</p>
+      </header>
 
       {auditError && <p role="alert" className="text-xs text-red-800">{auditError}</p>}
 
@@ -175,68 +159,21 @@ export const AdminPage: React.FC = () => {
         </AlertBanner>
       )}
 
-      {/* Primary Tab Navigation */}
-      <div className="flex items-center gap-1 p-1 rounded-lg bg-[#F4F5F0] border border-[#D6DFD8] text-xs font-mono font-bold overflow-x-auto" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'audit'}
-          onClick={() => setActiveTab('audit')}
-          className={`px-3 py-2 rounded transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-            activeTab === 'audit' ? 'bg-[#0F2D24] text-white shadow-sm' : 'text-[#404846] hover:bg-[#E8ECE6]'
-          }`}
-        >
-          <span className="material-symbols-outlined text-[15px]">history_edu</span>
-          <span>1. Audit Ledger ({auditLogs.length})</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'health'}
-          onClick={() => setActiveTab('health')}
-          className={`px-3 py-2 rounded transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-            activeTab === 'health' ? 'bg-[#0F2D24] text-white shadow-sm' : 'text-[#404846] hover:bg-[#E8ECE6]'
-          }`}
-        >
-          <span className="material-symbols-outlined text-[15px]">dns</span>
-          <span>2. System Health &amp; DB</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'roster'}
-          onClick={() => setActiveTab('roster')}
-          className={`px-3 py-2 rounded transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-            activeTab === 'roster' ? 'bg-[#0F2D24] text-white shadow-sm' : 'text-[#404846] hover:bg-[#E8ECE6]'
-          }`}
-        >
-          <span className="material-symbols-outlined text-[15px]">manage_accounts</span>
-          <span>3. Cohort Administration ({community.members?.length || 20})</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'tests'}
-          onClick={() => setActiveTab('tests')}
-          className={`px-3 py-2 rounded transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-            activeTab === 'tests' ? 'bg-[#0F2D24] text-white shadow-sm' : 'text-[#404846] hover:bg-[#E8ECE6]'
-          }`}
-        >
-          <span className="material-symbols-outlined text-[15px]">fact_check</span>
-          <span>4. Verification Tests ({testResults.filter(t => t.passed).length}/{testResults.length})</span>
-        </button>
-      </div>
+      <nav aria-label="Administration views" className="flex flex-wrap gap-2">
+        {([
+          ['audit', 'Audit ledger'], ['health', 'System health'], ['roster', 'Community roster'], ['tests', 'Verification tests']
+        ] as const).map(([view, title]) => <button key={view} type="button" aria-pressed={activeTab === view}
+          className={'sol-button ' + (activeTab === view ? 'sol-button-primary' : 'sol-button-outline')}
+          onClick={() => setActiveTab(view)}>{title}</button>)}
+      </nav>
 
       {/* TAB 1: AUDIT LEDGER */}
       {activeTab === 'audit' && (
-        <div className="bg-white rounded-lg p-5 border border-[#D6DFD8] shadow-sm space-y-4 animate-in fade-in">
+        <div className="sol-panel space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F4F5F0] pb-3">
             <div>
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[#0F2D24] text-[18px]">verified</span>
+                <span className="text-[#0F2D24] text-[18px]"><ShieldCheck size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                 <h2 className="font-headline text-base font-bold text-[#002620]">
                   Append-Only Audit Trail
                 </h2>
@@ -245,7 +182,7 @@ export const AdminPage: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-[#717976] mt-0.5">
-                Every solar assessment, linear programming solver run, and member withdrawal logs an immutable audit event internally.
+                Review recent recorded assessments, allocation runs and participant status changes.
               </p>
             </div>
 
@@ -256,9 +193,7 @@ export const AdminPage: React.FC = () => {
                 disabled={isLoadingAudit}
                 className="px-3 py-1.5 rounded bg-white hover:bg-[#F4F5F0] text-[#0F2D24] text-xs font-mono font-bold border border-[#D6DFD8] flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-60"
               >
-                <span className={`material-symbols-outlined text-[15px] ${isLoadingAudit ? 'animate-spin' : ''}`}>
-                  refresh
-                </span>
+                <span className={`text-[15px] ${isLoadingAudit ? 'animate-spin' : ''}`}><RefreshCw size={15} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                 <span>{isLoadingAudit ? 'Fetching...' : 'Refresh Logs'}</span>
               </button>
             </div>
@@ -267,23 +202,23 @@ export const AdminPage: React.FC = () => {
           {/* Filter Bar */}
           <div className="flex flex-col sm:flex-row items-center gap-2.5 text-xs font-mono">
             <div className="flex-1 w-full relative">
-              <span className="material-symbols-outlined absolute left-2.5 top-2 text-[16px] text-[#717976]">
-                search
-              </span>
+              <span className="absolute left-2.5 top-2 text-[16px] text-[#717976]"><Search size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <input
                 type="text"
                 placeholder="Search action, actor, or details..."
+                aria-label="Search audit ledger"
                 value={auditSearch}
                 onChange={(e) => setAuditSearch(e.target.value)}
                 className="w-full pl-8 pr-3 py-1.5 rounded bg-[#F8FAF7] border border-[#D6DFD8] text-xs text-[#002620] focus:outline-none focus:border-[#0F2D24]"
               />
             </div>
 
-            <div className="flex items-center gap-1 self-start sm:self-center">
+            <div className="flex flex-wrap items-center gap-1 self-start sm:self-center">
               {(['all', 'allocation', 'regulatory', 'financial', 'system'] as const).map((cat) => (
                 <button
                   key={cat}
                   type="button"
+                  aria-pressed={auditFilter === cat}
                   onClick={() => setAuditFilter(cat)}
                   className={`px-2.5 py-1 rounded capitalize text-[11px] font-bold ${
                     auditFilter === cat
@@ -309,8 +244,8 @@ export const AdminPage: React.FC = () => {
                   key={log.id || log._id || idx}
                   className="p-3.5 rounded bg-[#F8FAF7] border border-[#D6DFD8] space-y-1.5 text-xs transition-colors hover:border-[#0F2D24]/30"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono font-bold text-[#002620] text-sm">
                         {log.action}
                       </span>
@@ -350,7 +285,7 @@ export const AdminPage: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F4F5F0] pb-3">
             <div>
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[#0F2D24] text-[18px]">dns</span>
+                <span className="text-[#0F2D24] text-[18px]"><Server size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                 <h2 className="font-headline text-base font-bold text-[#002620]">
                   System Health &amp; MongoDB Persistence Diagnostic
                 </h2>
@@ -366,9 +301,7 @@ export const AdminPage: React.FC = () => {
               disabled={isLoadingHealth}
               className="px-3 py-1.5 rounded bg-white hover:bg-[#F4F5F0] text-[#0F2D24] text-xs font-mono font-bold border border-[#D6DFD8] flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-60"
             >
-              <span className={`material-symbols-outlined text-[15px] ${isLoadingHealth ? 'animate-spin' : ''}`}>
-                refresh
-              </span>
+              <span className={`text-[15px] ${isLoadingHealth ? 'animate-spin' : ''}`}><RefreshCw size={15} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <span>{isLoadingHealth ? 'Probing...' : 'Re-probe System'}</span>
             </button>
           </div>
@@ -423,7 +356,7 @@ export const AdminPage: React.FC = () => {
           {/* Persistence Engine Diagnostics Checklist */}
           <div className="p-4 rounded bg-[#F8FAF7] border border-[#D6DFD8] space-y-3 text-xs">
             <h3 className="font-headline font-bold text-[#002620] text-sm flex items-center gap-2">
-              <span className="material-symbols-outlined text-[#0F2D24] text-[18px]">rule</span>
+              <span className="text-[#0F2D24] text-[18px]"><ClipboardCheck size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <span>Persistence &amp; Model Invariant Verification Checklist</span>
             </h3>
 
@@ -465,11 +398,11 @@ export const AdminPage: React.FC = () => {
 
       {/* TAB 3: COHORT ROSTER ADMINISTRATION */}
       {activeTab === 'roster' && (
-        <div className="bg-white rounded-lg p-5 border border-[#D6DFD8] shadow-sm space-y-4 animate-in fade-in">
+        <div className="sol-panel space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F4F5F0] pb-3">
             <div>
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[#0F2D24] text-[18px]">manage_accounts</span>
+                <span className="text-[#0F2D24] text-[18px]"><UsersRound size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                 <h2 className="font-headline text-base font-bold text-[#002620]">
                   Cohort Roster Lifecycle Administration
                 </h2>
@@ -488,7 +421,7 @@ export const AdminPage: React.FC = () => {
           </div>
 
           {/* Roster Table */}
-          <div className="overflow-x-auto">
+          <div className="sol-table-scroll" tabIndex={0} role="region" aria-label="Community roster administration">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-[#D6DFD8] bg-[#F8FAF7] text-[11px] font-mono font-bold text-[#717976] uppercase">
@@ -551,7 +484,7 @@ export const AdminPage: React.FC = () => {
 
       {/* TAB 4: VERIFICATION TESTS */}
       {activeTab === 'tests' && (
-        <div className="bg-white rounded-lg p-5 border border-[#D6DFD8] shadow-sm space-y-4 animate-in fade-in">
+        <div className="sol-panel space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F4F5F0] pb-3">
             <div>
               <div className="flex items-center gap-2">
@@ -576,7 +509,7 @@ export const AdminPage: React.FC = () => {
                 onClick={handleRerunTests}
                 className="px-3 py-1.5 rounded bg-[#0F2D24] text-white text-xs font-mono font-bold hover:bg-[#163A2F] transition-colors flex items-center gap-1.5 shadow-sm"
               >
-                <span className="material-symbols-outlined text-[15px]">refresh</span>
+                <span className="text-[15px]"><RefreshCw size={15} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                 <span>Re-run Suite</span>
               </button>
             </div>
@@ -595,11 +528,9 @@ export const AdminPage: React.FC = () => {
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className={`material-symbols-outlined text-[18px] ${
+                    <span className={`text-[18px] ${
                       test.passed ? 'text-[#00725d]' : 'text-[#BA1A1A]'
-                    }`}>
-                      {test.passed ? 'check_circle' : 'cancel'}
-                    </span>
+                    }`}>{test.passed ? <CircleCheck size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /> : <CircleX size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" />}</span>
                     <span className="font-mono font-bold text-[#002620]">
                       Invariant {idx + 1}: {test.name}
                     </span>
@@ -621,7 +552,7 @@ export const AdminPage: React.FC = () => {
 
           <div className="p-3 bg-[#F8FAF7] rounded border border-[#D6DFD8] flex items-center justify-between text-xs font-mono text-[#717976]">
             <div className="flex items-center gap-2 text-[#002620]">
-              <span className="material-symbols-outlined text-[16px] text-[#0F2D24]">terminal</span>
+              <span className="text-[16px] text-[#0F2D24]"><Terminal size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <span>CLI Test Commands: <code className="font-bold">npm test</code> (Frontend) &middot; <code className="font-bold">npm run test:backend</code> (Mongoose)</span>
             </div>
             <span>TSX / Vitest Runner</span>
@@ -631,11 +562,11 @@ export const AdminPage: React.FC = () => {
 
       {/* Confirmation Modal for Member Status Toggle */}
       {selectedMemberForToggle && (
-        <div className="fixed inset-0 z-50 bg-[#0F2D24]/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <WorkspaceDialog labelledBy="audit-member-confirmation" busy={isUpdatingMember} onDismiss={() => setSelectedMemberForToggle(null)}>
           <div className="bg-white rounded-lg max-w-md w-full p-5 border border-[#D6DFD8] shadow-xl space-y-4 animate-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-[#F4F5F0] pb-2">
-              <h3 className="font-headline font-bold text-[#002620] text-sm flex items-center gap-2">
-                <span className="material-symbols-outlined text-[#D9822B] text-[20px]">warning</span>
+              <h3 id="audit-member-confirmation" className="font-headline font-bold text-[#002620] text-sm flex items-center gap-2">
+                <span className="text-[#D9822B] text-[20px]"><TriangleAlert size={20} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                 <span>Confirm Participant Status Change</span>
               </h3>
               <button
@@ -690,7 +621,7 @@ export const AdminPage: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </WorkspaceDialog>
       )}
 
     </div>
