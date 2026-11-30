@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useApp } from '../context/AppContext';
+import { ArrowDown, ArrowRight, ClipboardList, LifeBuoy, PanelsTopLeft, Sparkles } from 'lucide-react';
 import { OperationsPanel, QuotePanel } from './OperationsPanel';
 import {
   apiClient, type AccountSession, type Enquiry, type EnquiryAction,
@@ -9,10 +10,10 @@ import {
 const stages = ['new', 'contacted', 'qualified', 'assessment', 'quotation', 'won', 'lost'];
 const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 const day = (date: string) => new Date(date).toLocaleDateString('en-IN');
-const panel = 'space-y-3 rounded-xl border border-[#e2f0f9] bg-white p-4';
-const field = 'mt-1 w-full rounded-md border border-[#aebbb6] px-3 py-2';
-const action = 'rounded-md bg-[#006b57] px-3 py-2 text-sm font-medium text-white disabled:opacity-50';
-const link = 'text-sm font-semibold text-[#006b57] underline';
+const panel = 'sol-panel space-y-3';
+const field = 'sol-field mt-1';
+const action = 'sol-button sol-button-primary';
+const link = 'sol-text-button';
 
 function NewEnquiry({ assessments, onCreated }: { assessments: SavedAssessment[]; onCreated: (row: Enquiry) => void }) {
   const [retry, setRetry] = useState<{ input: string; id: string }>();
@@ -110,7 +111,7 @@ function EnquiryDetails({ row, role, update, refresh, workflowChanged }: {
     update(result.data);
   }
 
-  return <div className="space-y-3 rounded-md bg-[#f4faff] p-3">
+  return <div className="sol-work-details space-y-3">
     <p className="break-words whitespace-pre-wrap">{row.requirements}</p>
     <p>Contact preference: {row.contact === 'in_app' ? 'In app' : 'Account email'}</p>
     <p>{row.assessmentId ? 'Saved assessment linked' : 'No saved assessment linked'}</p>
@@ -244,36 +245,60 @@ export function EnquiriesPage({ account }: { account: AccountSession }) {
     }
   }
 
-  return <div className="mx-auto max-w-5xl space-y-5 px-4 pb-8">
-    <header className="space-y-2">
-      <h1 className="text-2xl font-bold text-[#002620]">{customer ? 'My solar workspace' : account.role === 'admin' ? 'Solar operations' : 'Employee workspace'}</h1>
-      <div className="flex flex-wrap gap-4">
-        <button className={link} onClick={() => navigateTo('/assessment')}>Solar assessment</button>
-        <button className={link} onClick={() => navigateTo('/support')}>Support</button>
-        <button className={link} onClick={() => setIsAiModalOpen(true)}>Solar assistant</button>
-        <button className={link} onClick={() => navigateTo('/dashboard-preview')}>Demonstration dashboard</button>
+  const title = customer ? 'My solar workspace' : account.role === 'admin' ? 'Solar operations' : 'Employee workspace';
+  const description = customer ? 'Follow your assessments, enquiries and installations in one place.'
+    : account.role === 'admin' ? 'Review the lead pipeline, approve quotations and oversee service work.'
+      : 'Follow up on assigned leads, prepare quotations and update your installation milestones.';
+
+  function jump(id: string) {
+    const panel = document.getElementById(id);
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView({ block: 'start' });
+  }
+
+  return <div className="sol-wrap sol-workspace space-y-5 pb-8">
+    <header className="sol-work-heading">
+      <p className="sol-kicker"><span /> {customer ? 'Customer workspace' : account.role === 'admin' ? 'Administrator workspace' : 'Staff workspace'}</p>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      <div className="sol-work-actions">
+        <button className="sol-button sol-button-gold" onClick={() => navigateTo('/assessment')}><PanelsTopLeft size={17} aria-hidden="true" /> Solar assessment <ArrowRight size={16} aria-hidden="true" /></button>
+        <button className="sol-button sol-button-outline" onClick={() => navigateTo('/support')}><LifeBuoy size={16} aria-hidden="true" /> Support</button>
+        <button className="sol-button sol-button-outline" onClick={() => setIsAiModalOpen(true)}><Sparkles size={16} aria-hidden="true" /> Solar assistant</button>
+        {account.role === 'admin' && <button className="sol-button sol-button-outline" onClick={() => navigateTo('/admin')}><ClipboardList size={16} aria-hidden="true" /> Audit ledger</button>}
       </div>
     </header>
+    <nav className="sol-work-jumps" aria-label="Workspace sections">
+      {[
+        ['workspace-leads', customer ? 'Enquiries' : 'Lead pipeline'],
+        ['workspace-installations', 'Installations'],
+        ['workspace-maintenance', 'Service requests'],
+        ['workspace-notices', 'Notifications'],
+        ...(customer ? [['workspace-assessments', 'Saved assessments']] : [])
+      ].map(([id, label]) => <button type="button" key={id} onClick={() => jump(id)} className="sol-button sol-button-outline">
+        {label} <ArrowDown size={14} aria-hidden="true" />
+      </button>)}
+    </nav>
     {customer && <NewEnquiry assessments={assessments} onCreated={() => {
       setNotice('Enquiry submitted.');
       refreshList('');
     }} />}
     {notice && <p role="status">{notice}</p>}
-    <section className={panel} aria-label="Solar enquiries">
+    <section className={panel} id="workspace-leads" tabIndex={-1} aria-label="Solar enquiries">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">{customer ? 'My enquiries' : account.role === 'admin' ? 'Lead pipeline' : 'Assigned enquiries'}</h2>
-        <label>Stage <select className="rounded border px-2 py-1" value={status} disabled={loading} onChange={event => refreshList(event.target.value)}>
+        <h2 className="sol-panel-title">{customer ? 'My enquiries' : account.role === 'admin' ? 'Lead pipeline' : 'Assigned enquiries'}</h2>
+        <label>Stage <select className="sol-field ml-1 inline-block w-auto" value={status} disabled={loading} onChange={event => refreshList(event.target.value)}>
           <option value="">All stages</option>{stages.map(value => <option key={value} value={value}>{label(value)}</option>)}
         </select></label>
       </div>
       {loading && <p role="status">Loading enquiries…</p>}
       {error && <p role="alert">{error} <button className={link} disabled={loading} onClick={() => refreshList()}>Refresh list</button></p>}
-      {!loading && !error && !rows.length && <p>No enquiries in this view.</p>}
+      {!loading && !error && !rows.length && <p className="sol-empty">No enquiries in this view.</p>}
       <ul className="space-y-3">
-        {rows.map(row => <li key={row.id} className="space-y-2 border-t pt-2">
-          <button type="button" className="flex w-full flex-wrap justify-between gap-2 text-left" disabled={detailPending} onClick={() => details?.id === row.id ? setDetails(undefined) : void open(row.id)}>
-            <span className={link}>{label(row.kind)} · {row.location}</span>
-            <span>{label(row.stage)} · {day(row.createdAt)}</span>
+        {rows.map(row => <li key={row.id} className="sol-work-row space-y-2">
+          <button type="button" className="sol-work-row-trigger" aria-expanded={details?.id === row.id} disabled={detailPending} onClick={() => details?.id === row.id ? setDetails(undefined) : void open(row.id)}>
+            <span className="font-semibold break-words">{label(row.kind)} · {row.location}</span>
+            <span className="flex flex-wrap items-center gap-2 text-sm"><span className="sol-status">{label(row.stage)}</span> {day(row.createdAt)}</span>
           </button>
           {details?.id === row.id && <EnquiryDetails row={details} role={account.role} update={update} refresh={() => void open(row.id)} workflowChanged={() => void workflowChanged(row.id)} />}
         </li>)}
@@ -283,13 +308,14 @@ export function EnquiriesPage({ account }: { account: AccountSession }) {
       {cursor && <button className={link} onClick={loadMore} disabled={loading}>Load more enquiries</button>}
     </section>
     <OperationsPanel role={account.role} revision={operationRevision} />
-    {customer && <section className={panel}>
-      <h2 className="text-lg font-bold">Saved assessments</h2>
+    {customer && <section className={panel} id="workspace-assessments" tabIndex={-1}>
+      <h2 className="sol-panel-title">Saved assessments</h2>
       {assessmentError && <p role="alert">{assessmentError}</p>}
-      {!assessmentError && !assessments.length && <p>No saved assessments to show.</p>}
+      {!assessmentError && !assessments.length && <p className="sol-empty">No saved assessments to show.</p>}
       <ul className="space-y-2">
         {assessments.map(row => <li key={row._id}>{day(row.createdAt)} · {row.recommendedCapacityKw} kWp estimated capacity · {row.estAnnualGenerationKwh} kWh estimated annual generation</li>)}
       </ul>
     </section>}
+    <button className="sol-text-button" onClick={() => navigateTo('/dashboard-preview')}>View the demonstration dashboard</button>
   </div>;
 }

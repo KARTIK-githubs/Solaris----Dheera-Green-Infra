@@ -171,51 +171,21 @@ export const CommunityPage: React.FC = () => {
   return (
     <div className="flex flex-col w-full pb-16 max-w-5xl mx-auto px-4 sm:px-6 animate-in fade-in space-y-6">
       
-      {/* Header & Context Bar */}
-      <div className="pt-2 pb-1 border-b border-[#CBD2CA] space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#E1EBE6] text-[#0F2D24] text-[10px] font-mono font-bold uppercase tracking-wider border border-[#CBD8D2]">
-              <span className="material-symbols-outlined text-[14px]">groups</span>
-              Step 3 of 4 • Community Workspace
-            </span>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#F4F5F0] text-[#374340] border border-[#CBD2CA]">
-              DERC VNM Guidelines 2024
-            </span>
-          </div>
-
-          {/* Sync Button */}
-          <button
-            type="button"
-            onClick={handleManualRefresh}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white hover:bg-[#F4F5F0] text-[#1A2421] text-[11px] font-mono font-medium border border-[#CBD2CA] shadow-2xs transition-colors disabled:opacity-50"
-            title="Refetch community project and participant roster from MongoDB"
-          >
-            <span className={`material-symbols-outlined text-[14px] ${isRefreshing ? 'animate-spin' : ''}`}>
-              refresh
-            </span>
-            <span>{isRefreshing ? 'Reconciling...' : 'Sync from Database'}</span>
-          </button>
-        </div>
-
-        <div>
-          <h1 className="font-headline text-2xl sm:text-3xl text-[#0F2D24] tracking-tight font-bold">
-            {community.name}
-          </h1>
-          <p className="text-xs sm:text-sm text-[#374340] mt-0.5">
-            {community.location} · Coordinator: <strong>{community.coordinatorName}</strong> ({community.coordinatorRole})
-          </p>
-        </div>
-      </div>
+      <header className="sol-assessment-heading space-y-2">
+        <p className="sol-kicker"><span /> Community solar workspace</p>
+        <h1>{community.name}</h1>
+        <p className="text-sm text-[var(--sol-muted)]">{community.location} · Coordinator: {community.coordinatorName} ({community.coordinatorRole})</p>
+        <button type="button" className="sol-button sol-button-outline" disabled={isRefreshing} onClick={handleManualRefresh}>
+          {isRefreshing ? 'Refreshing…' : 'Refresh participant roster'}
+        </button>
+      </header>
 
       {/* Synthetic Demo Roster Disclosure Banner */}
       <AlertBanner
         variant="assumption"
-        code="[SYNTHETIC DEMONSTRATION ROSTER]"
-        title="Simulation Data Notice"
+        title="Demonstration roster"
       >
-        All 20 participant identities, flat allocations, consumer account (CA) numbers, simulated escrow balances, and KYC statuses shown in this workspace are synthetic test data engineered for simulation and viva demonstration purposes. No real-world consumer accounts, utility verification, or financial transactions have occurred.
+        The seeded community records use fictional participants, account identifiers and payment balances. Use them to explore the planner and allocation workflows.
       </AlertBanner>
 
       {/* Backend / Action Feedback Banner */}
@@ -411,7 +381,7 @@ export const CommunityPage: React.FC = () => {
 
           {/* High-Density Engineering Table */}
           <div className="bg-white border border-[#CBD2CA] rounded-lg overflow-hidden shadow-2xs">
-            <div className="overflow-x-auto">
+            <div className="sol-table-scroll" tabIndex={0} role="region" aria-label="Community participant table">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-[#F4F5F0] border-b border-[#CBD2CA] text-[#606D69] font-mono text-[11px] uppercase tracking-wider">

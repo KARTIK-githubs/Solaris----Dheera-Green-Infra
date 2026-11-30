@@ -105,7 +105,7 @@ export const AssessmentPage: React.FC = () => {
     if (res.success && res.data) {
       setSaveStatus('saved');
       setLastSavedId(res.data._id);
-      setSaveFeedback(`Assessment successfully persisted to MongoDB at ${new Date().toLocaleTimeString('en-IN')}`);
+      setSaveFeedback('Assessment saved to your account.');
     } else {
       setSaveStatus('error');
       setSaveFeedback(res.error || 'Failed to connect to backend server. Scenario preserved in active browser session.');
@@ -113,28 +113,15 @@ export const AssessmentPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col w-full pb-16 max-w-4xl mx-auto px-4 sm:px-6 animate-in fade-in space-y-6">
+    <div className="flex flex-col w-full pb-16 max-w-5xl mx-auto px-4 sm:px-6 animate-in fade-in space-y-6">
       
-      {/* Top Header & Breadcrumb */}
-      <div className="pt-2 pb-1 border-b border-[#CBD2CA]">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#E1EBE6] text-[#0F2D24] text-[10px] font-mono font-bold uppercase tracking-wider border border-[#CBD8D2]">
-            <span className="material-symbols-outlined text-[14px]">tune</span>
-            Step 2 of 4 • Feasibility Sizing
-          </span>
-          <div className="flex items-center gap-2 text-xs font-mono text-[#606D69]">
-            <span className="inline-block w-2 h-2 rounded-full bg-[#0F2D24]"></span>
-            <span>Canonical Yield: 1,334.8 kWh/kWp/yr eff.</span>
-          </div>
-        </div>
+      <header className="sol-assessment-heading">
+        <p className="sol-kicker"><span /> Rooftop planning</p>
+        <h1>Rooftop Solar Feasibility Assessment</h1>
+        <p>Estimate system capacity using your electricity demand, roof area and sanctioned load. The standard Delhi NCR scenario uses 1,334.8 kWh per kWp per year after derating. Open the financial scenario to change the resource and cost assumptions.</p>
+      </header>
 
-        <h1 className="font-headline text-2xl sm:text-3xl text-[#0F2D24] tracking-tight font-bold">
-          Rooftop Solar Feasibility Assessment
-        </h1>
-        <p className="text-xs sm:text-sm text-[#374340] mt-1 leading-relaxed">
-          Deterministic solar generation and capital expenditure model for Delhi NCR DISCOMs (BRPL, BYPL, TPDDL). Single canonical solar yield model: 1,420 kWh/kWp/year nominal with 0.94 derating (1,334.8 kWh/kWp/year effective).
-        </p>
-      </div>
+      <BillReviewPanel onConfirm={applyBill} />
 
       {/* Grid: Interactive Controls & Constraint Diagram */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -215,7 +202,7 @@ export const AssessmentPage: React.FC = () => {
           />
 
           {/* Upfront Budget Summary Pill */}
-          <div className="p-3 bg-[#F4F5F0] rounded-lg border border-[#CBD2CA] flex items-center justify-between text-xs">
+          <div className="p-3 bg-[#F4F5F0] rounded-lg border border-[#CBD2CA] flex flex-wrap gap-2 items-center justify-between text-xs">
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[#0F2D24] text-[18px]">account_balance_wallet</span>
               <div>
@@ -223,12 +210,12 @@ export const AssessmentPage: React.FC = () => {
                   Budget Ceiling: ₹{(currentUser.upfrontBudgetInr || 150000).toLocaleString('en-IN')}
                 </span>
                 <span className="text-[10px] text-[#606D69] block">
-                  Tariff: {currentUser.tariffCategory} · Connection CA: {currentUser.consumerNumber || 'CA #102948211'}
+                  Tariff: {currentUser.tariffCategory}{isAuthenticated && currentUser.consumerNumber && ' · Connection CA: ' + currentUser.consumerNumber}
                 </span>
               </div>
             </div>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FFDEA7] text-[#422000] border border-[#D9822B]/40 font-semibold">
-              PM Surya Ghar Eligible
+              Illustrative subsidy
             </span>
           </div>
         </div>
@@ -317,7 +304,7 @@ export const AssessmentPage: React.FC = () => {
       )}
 
       {/* Hero Recommendation Tile (Engineered High-Contrast Forest Green) */}
-      <div className="bg-[#0F2D24] text-white rounded-lg p-5 shadow-sm border border-[#163A2F] space-y-4">
+      <div className="sol-work-heading space-y-4">
         
         {/* Top Header Row */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
@@ -411,7 +398,7 @@ export const AssessmentPage: React.FC = () => {
 
       {/* Comparative Financing Models Matrix */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between border-b border-[#CBD2CA] pb-2">
+        <div className="flex flex-wrap gap-2 items-center justify-between border-b border-[#CBD2CA] pb-2">
           <h2 className="font-headline text-sm font-bold text-[#1A2421] uppercase tracking-wider flex items-center gap-1.5">
             <span className="material-symbols-outlined text-[18px] text-[#0F2D24]">account_tree</span>
             Solar Deployment Pathways Comparison
@@ -609,7 +596,6 @@ export const AssessmentPage: React.FC = () => {
         </div>
       </div>
 
-      <BillReviewPanel onConfirm={applyBill} />
       <RooftopScenario key={confirmedBill?.revision ?? 0} monthlyKwh={calculation.monthlyConsumptionKwh}
         roofSqFt={terraceArea} loadLimitKw={sanctionedLoad} confirmedTariff={confirmedBill?.inputs.tariffInr} />
 

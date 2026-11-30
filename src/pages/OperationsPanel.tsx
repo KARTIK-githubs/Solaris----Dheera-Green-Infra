@@ -3,11 +3,11 @@ import { apiClient, type AccountSession, type ApiResponse, type EnquiryEmployee 
 import type { Activity, Installation, Maintenance, Notice, QuoteBook } from '../services/operations';
 
 type Role = AccountSession['role'];
-const panel = 'space-y-3 rounded-xl border border-[#e2f0f9] bg-white p-4';
-const input = 'w-full rounded-md border border-[#aebbb6] px-2 py-1.5';
-const button = 'rounded-md bg-[#006b57] px-3 py-2 text-sm font-medium text-white disabled:opacity-50';
-const link = 'text-sm font-semibold text-[#006b57] underline disabled:opacity-50';
-const rowStyle = 'space-y-2 rounded-md border border-[#e2f0f9] p-3';
+const panel = 'sol-panel space-y-3';
+const input = 'sol-field';
+const button = 'sol-button sol-button-primary';
+const link = 'sol-text-button disabled:opacity-50';
+const rowStyle = 'sol-work-details space-y-2';
 const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).replaceAll('_', ' ');
 const asRupees = (paise: number) => (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
 const dateTime = (date: string) => new Date(date).toLocaleString('en-IN');
@@ -285,7 +285,8 @@ function MaintenanceDetails({ ticket, role, changed }: { ticket: Maintenance; ro
   </details>;
 }
 
-function Section<T extends { id: string }>({ title, empty, request, revision, children }: {
+function Section<T extends { id: string }>({ id, title, empty, request, revision, children }: {
+  id: string;
   title: string;
   empty: string;
   request: (before?: string) => Promise<ApiResponse<T[]>>;
@@ -322,11 +323,11 @@ function Section<T extends { id: string }>({ title, empty, request, revision, ch
     }
   }
 
-  return <section className={panel}>
-    <h2 className="text-lg font-bold">{title}</h2>
+  return <section className={panel} id={id} tabIndex={-1}>
+    <h2 className="sol-panel-title">{title}</h2>
     {busy && <p role="status">Loading…</p>}
     {error && <p role="alert">{error}</p>}
-    {!busy && !error && !data.length && <p>{empty}</p>}
+    {!busy && !error && !data.length && <p className="sol-empty">{empty}</p>}
     {data.map(row => <div key={row.id}>{children(row, item => setData(previous => previous.map(entry => entry.id === item.id ? item : entry)))}</div>)}
     {cursor && <button className={link} disabled={busy} onClick={loadMore}>Load more</button>}
   </section>;
@@ -339,13 +340,13 @@ export function OperationsPanel({ role, revision }: { role: Role; revision: numb
   const notice = (item: Notice) => <p className="text-sm">{dateTime(item.at)} · {item.message}</p>;
   return <>
     <div><button className={link} onClick={reload}>Refresh operations</button></div>
-    <Section title="Installations and milestones" empty="No installations in this view." request={apiClient.getInstallations} revision={revision + refresh}>
+    <Section id="workspace-installations" title="Installations and milestones" empty="No installations in this view." request={apiClient.getInstallations} revision={revision + refresh}>
       {(project, changed) => <InstallationDetails project={project} role={role} changed={changed} serviceChanged={serviceChanged} />}
     </Section>
-    <Section title="Installation service requests" empty="No installation service requests in this view." request={apiClient.getMaintenance} revision={revision + refresh}>
+    <Section id="workspace-maintenance" title="Installation service requests" empty="No installation service requests in this view." request={apiClient.getMaintenance} revision={revision + refresh}>
       {(ticket, changed) => <MaintenanceDetails ticket={ticket} role={role} changed={changed} />}
     </Section>
-    <Section title="Notifications" empty="No notifications yet." request={apiClient.getNotifications} revision={revision + refresh}>
+    <Section id="workspace-notices" title="Notifications" empty="No notifications yet." request={apiClient.getNotifications} revision={revision + refresh}>
       {notice}
     </Section>
   </>;
