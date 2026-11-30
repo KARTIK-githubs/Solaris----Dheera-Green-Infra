@@ -194,7 +194,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return [
     {
       role: 'assistant',
-      content: 'Hello! I am your Dheera Green Solar Assistant. How can I help you today with your rooftop solar system, energy generation, savings, or maintenance?',
+      content: 'Ask about system sizing, model assumptions, or how to use the planning tools.',
       isLiveModel: false,
       timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
     }
