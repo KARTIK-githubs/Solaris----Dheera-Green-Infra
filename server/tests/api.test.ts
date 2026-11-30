@@ -595,6 +595,46 @@ describe('Phase 4 operations', () => {
     assert.doesNotMatch(JSON.stringify(assignedNotices), /actorId|recipients|Check fictional inverter|Fictional issue resolved/);
   });
 
+  test('summarizes persisted leads, quotations and work by current account scope', async () => {
+    const { customer, stranger, employee, otherEmployee, admin, draft, decide, projectPath, request, leadPath, id } = await prepare('summary');
+    const summary = async (cookie: string) => {
+      const result = await api('/workflows/summary', { cookie });
+      assert.equal(result.code, 200, JSON.stringify(result.body));
+      return result.body.data;
+    };
+    assert.equal((await api('/workflows/summary')).code, 401);
+    assert.equal((await draft(employee.cookie, 4)).code, 201);
+    assert.equal((await summary(customer.cookie)).pendingQuotes, 0);
+    const assigned = await summary(employee.cookie);
+    assert.deepEqual(assigned.pipeline, [{ stage: 'assessment', count: 1 }]);
+    assert.equal(assigned.pendingQuotes, 1);
+    assert.equal(assigned.quoteQueue[0].id, id);
+    assert.equal(assigned.unassigned, undefined);
+    assert.equal(assigned.assessments, undefined);
+    assert.equal((await summary(otherEmployee.cookie)).pendingQuotes, 0);
+    assert((await summary(admin.cookie)).quoteQueue.some((row: { id: string }) => row.id === id));
+    assert.equal((await decide(admin.cookie, 1, 'approve')).code, 200);
+    const owner = await summary(customer.cookie);
+    assert.equal(owner.assessments, 1);
+    assert.equal(owner.pendingQuotes, 1);
+    assert.equal(owner.quoteQueue[0].revision, 1);
+    assert.deepEqual((await summary(stranger.cookie)).pipeline, []);
+    assert.equal((await summary(stranger.cookie)).pendingQuotes, 0);
+    assert.equal((await decide(customer.cookie, 1, 'accept')).code, 200);
+    assert.equal((await request(projectPath, 'POST', employee.cookie, { revision: 1 })).code, 201);
+    const issue = { requestId: randomUUID(), description: 'Check the test installation.', category: 'inverter', urgency: 'routine' };
+    assert.equal((await request('/workflows/projects/' + id + '/maintenance', 'POST', customer.cookie, issue)).code, 201);
+    assert.equal((await summary(customer.cookie)).activeInstallations, 1);
+    assert.equal((await summary(customer.cookie)).openMaintenance, 1);
+    assert.equal((await summary(employee.cookie)).activeInstallations, 1);
+    assert.equal((await summary(employee.cookie)).openMaintenance, 0);
+    assert.equal((await summary(stranger.cookie)).activeInstallations, 0);
+    assert.equal((await request(leadPath, 'PATCH', admin.cookie, { version: 8, employeeId: otherEmployee.id })).code, 200);
+    assert.deepEqual((await summary(employee.cookie)).pipeline, []);
+    assert.equal((await summary(employee.cookie)).activeInstallations, 1);
+    assert.equal((await summary(otherEmployee.cookie)).activeInstallations, 0);
+  });
+
   test('returns a sanitized error if a workflow notification read is interrupted', async () => {
     const customer = await register('operations-outage@example.test');
     const aggregate = Lead.aggregate;
