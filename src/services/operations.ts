@@ -54,3 +54,13 @@ export type Maintenance = {
 };
 
 export type Notice = Activity & { id: string; source: string };
+
+export type OperationsSummary = {
+  pipeline: { stage: string; count: number }[];
+  unassigned?: number;
+  pendingQuotes: number;
+  quoteQueue: { id: string; location: string; revision: number; validThrough: string }[];
+  activeInstallations: number;
+  openMaintenance: number;
+  assessments?: number;
+};
