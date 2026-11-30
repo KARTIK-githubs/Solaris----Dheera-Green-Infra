@@ -1,23 +1,60 @@
-import React, { useEffect, useState } from 'react';
+import { ArrowRight, Download, DraftingCompass, Gauge, PanelsTopLeft, PlugZap, RefreshCw, Save, ShieldCheck, Sun, Workflow } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BillReviewPanel } from './BillReview';
 import type { BillInputs } from '../utils/billExtraction';
 import { RooftopScenario } from './PhaseTwoScenario';
 import { useApp } from '../context/AppContext';
 import { calculateSolarFeasibility, ENGINEERING_ASSUMPTIONS, SOLAR_METRICS } from '../utils/solarCalculations';
-import { DualParamControl } from '../components/common/DualParamControl';
 import { ConstraintDiagram } from '../components/common/ConstraintDiagram';
 import { AlertBanner } from '../components/common/AlertBanner';
 import { ReportExportModal } from '../components/common/ReportExportModal';
 import { apiClient, type SavedAssessment } from '../services/apiClient';
 
+const steps = ['Property Details', 'Electricity Usage', 'Roof & Load', 'Solar Potential', 'Financial Analysis', 'Results'] as const;
+
+function inputError(value: string, max: number) {
+  if (!value.trim()) return 'Enter a value to continue.';
+  if (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > max) {
+    return 'Enter a value between 0 and ' + max.toLocaleString('en-IN') + '.';
+  }
+  return '';
+}
+
+function AssessmentField({ id, label, value, max, change, hints, presets }: {
+  id: string; label: string; value: string; max: number; change: (value: string) => void;
+  hints: string; presets?: readonly number[];
+}) {
+  const error = inputError(value, max);
+  return <div className="sol-panel space-y-2">
+    <label className="sol-field-label" htmlFor={id}>{label}</label>
+    <input id={id} className="sol-field" type="number" inputMode="decimal" step="any" min={0} max={max}
+      value={value} onChange={event => change(event.currentTarget.value)}
+      aria-invalid={Boolean(error)} aria-describedby={id + '-hint' + (error ? ' ' + id + '-error' : '')} />
+    <p className="text-sm text-[var(--sol-muted)]" id={id + '-hint'}>{hints}</p>
+    {error && <p className="sol-form-error" id={id + '-error'} role="alert">{error}</p>}
+    {presets && <div className="flex flex-wrap gap-2" aria-label={label + ' examples'}>
+      {presets.map(example => <button type="button" className="sol-button sol-button-outline" key={example}
+        aria-pressed={Number(value) === example} onClick={() => change(String(example))}>{example.toLocaleString('en-IN')}</button>)}
+    </div>}
+  </div>;
+}
+
 export const AssessmentPage: React.FC = () => {
   const { currentUser, updateCurrentUser, navigateTo, isAuthenticated } = useApp();
 
-  const [billAmount, setBillAmount] = useState<number>(currentUser.monthlyBillInr || 6850);
-  const [terraceArea, setTerraceArea] = useState<number>(currentUser.terraceAreaSqFt || 650);
-  const [sanctionedLoad, setSanctionedLoad] = useState<number>(currentUser.sanctionedLoadKw || 5.0);
+  const [billAmount, setBillAmount] = useState<number>(currentUser.monthlyBillInr ?? 6850);
+  const [terraceArea, setTerraceArea] = useState<number>(currentUser.terraceAreaSqFt ?? 650);
+  const [sanctionedLoad, setSanctionedLoad] = useState<number>(currentUser.sanctionedLoadKw ?? 5.0);
+  const [billInput, setBillInput] = useState(String(billAmount));
+  const [roofInput, setRoofInput] = useState(String(terraceArea));
+  const [loadInput, setLoadInput] = useState(String(sanctionedLoad));
+  const [step, setStep] = useState(0);
+  const [scenarioError, setScenarioError] = useState('');
+  const [resourceError, setResourceError] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [confirmedBill, setConfirmedBill] = useState<{ inputs: BillInputs; revision: number } | null>(null);
+  const [confirmedBill, setConfirmedBill] = useState<BillInputs | null>(null);
 
   // Persistence State
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -44,7 +81,7 @@ export const AssessmentPage: React.FC = () => {
   // Deterministic calculation result based on real-time inputs
   const calculation = calculateSolarFeasibility({
     monthlyBillInr: billAmount,
-    monthlyConsumptionKwh: confirmedBill?.inputs.monthlyKwh,
+    monthlyConsumptionKwh: confirmedBill?.monthlyKwh,
     terraceAreaSqFt: terraceArea,
     sanctionedLoadKw: sanctionedLoad,
     isResidential: currentUser.tariffCategory === 'Domestic',
@@ -76,9 +113,13 @@ export const AssessmentPage: React.FC = () => {
   };
 
   const applyBill = (inputs: BillInputs) => {
-    setConfirmedBill(previous => ({ inputs, revision: (previous?.revision ?? 0) + 1 }));
+    setConfirmedBill(inputs);
     setBillAmount(inputs.billInr);
-    if (inputs.loadKw !== undefined) setSanctionedLoad(inputs.loadKw);
+    setBillInput(String(inputs.billInr));
+    if (inputs.loadKw !== undefined) {
+      setSanctionedLoad(inputs.loadKw);
+      setLoadInput(String(inputs.loadKw));
+    }
     setSaveStatus('idle');
     setSaveFeedback(null);
   };
@@ -105,136 +146,83 @@ export const AssessmentPage: React.FC = () => {
     if (res.success && res.data) {
       setSaveStatus('saved');
       setLastSavedId(res.data._id);
-      setSaveFeedback(`Assessment successfully persisted to MongoDB at ${new Date().toLocaleTimeString('en-IN')}`);
+      setSaveFeedback('Assessment saved to your account.');
     } else {
       setSaveStatus('error');
       setSaveFeedback(res.error || 'Failed to connect to backend server. Scenario preserved in active browser session.');
     }
   };
 
+  useEffect(() => {
+    if (moved.current) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [step]);
+
+  function move(next: number) {
+    moved.current = true;
+    setStep(next);
+  }
+
+  const stepProblem = step === 1 ? inputError(billInput, 1e8)
+    : step === 2 ? inputError(roofInput, 1e7) || inputError(loadInput, 1e4)
+      : step === 3 ? resourceError : step === 4 ? scenarioError : '';
+
   return (
-    <div className="flex flex-col w-full pb-16 max-w-4xl mx-auto px-4 sm:px-6 animate-in fade-in space-y-6">
-      
-      {/* Top Header & Breadcrumb */}
-      <div className="pt-2 pb-1 border-b border-[#CBD2CA]">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#E1EBE6] text-[#0F2D24] text-[10px] font-mono font-bold uppercase tracking-wider border border-[#CBD8D2]">
-            <span className="material-symbols-outlined text-[14px]">tune</span>
-            Step 2 of 4 • Feasibility Sizing
-          </span>
-          <div className="flex items-center gap-2 text-xs font-mono text-[#606D69]">
-            <span className="inline-block w-2 h-2 rounded-full bg-[#0F2D24]"></span>
-            <span>Canonical Yield: 1,334.8 kWh/kWp/yr eff.</span>
-          </div>
-        </div>
+    <div className="sol-wrap sol-guide space-y-4 pb-8">
+      <header className="sol-assessment-heading">
+        <p className="sol-kicker"><span /> Rooftop planning</p>
+        <h1>Rooftop Solar Feasibility Assessment</h1>
+        <p>Plan your system from property details through generation, installation costs and financing.</p>
+      </header>
+      <nav className="sol-guide-progress" aria-label="Assessment progress">
+        <ol>{steps.map((title, index) => <li key={title} aria-current={step === index ? 'step' : undefined}>
+          <span aria-hidden="true">{index + 1}</span><span>{title}</span>
+        </li>)}</ol>
+      </nav>
+      <header className="sol-panel">
+        <p className="text-sm text-[var(--sol-muted)]">Step {step + 1} of {steps.length}</p>
+        <h2 ref={heading} tabIndex={-1} className="sol-panel-title sol-step-heading">{steps[step]}</h2>
+      </header>
 
-        <h1 className="font-headline text-2xl sm:text-3xl text-[#0F2D24] tracking-tight font-bold">
-          Rooftop Solar Feasibility Assessment
-        </h1>
-        <p className="text-xs sm:text-sm text-[#374340] mt-1 leading-relaxed">
-          Deterministic solar generation and capital expenditure model for Delhi NCR DISCOMs (BRPL, BYPL, TPDDL). Single canonical solar yield model: 1,420 kWh/kWp/year nominal with 0.94 derating (1,334.8 kWh/kWp/year effective).
-        </p>
-      </div>
+      {step === 0 && <section className="sol-panel grid gap-4 sm:grid-cols-2">
+        <label className="sol-field-label">Electricity provider
+          <select className="sol-field mt-2" value={currentUser.discom} onChange={event =>
+            updateCurrentUser({ discom: event.currentTarget.value as typeof currentUser.discom })}>
+            <option value="BRPL">BSES Rajdhani (BRPL)</option><option value="BYPL">BSES Yamuna (BYPL)</option><option value="TPDDL">Tata Power Delhi (TPDDL)</option>
+          </select>
+        </label>
+        <label className="sol-field-label">Tariff category
+          <select className="sol-field mt-2" value={currentUser.tariffCategory} onChange={event =>
+            updateCurrentUser({ tariffCategory: event.currentTarget.value as typeof currentUser.tariffCategory })}>
+            <option>Domestic</option><option>Non-Domestic</option><option>Industrial</option>
+          </select>
+        </label>
+        <p className="sm:col-span-2 text-sm text-[var(--sol-muted)]">Choose the connection for the property you are assessing. The standard model uses Delhi NCR assumptions.</p>
+      </section>}
 
-      {/* Grid: Interactive Controls & Constraint Diagram */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        
-        {/* Left Column: Interactive Inputs (7 cols) */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-headline text-sm font-bold text-[#1A2421] uppercase tracking-wider flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[18px] text-[#0F2D24]">sliders</span>
-              Site &amp; Demand Parameters
-            </h2>
-            <span className="text-[11px] font-mono text-[#606D69]">
-              DISCOM: <strong className="text-[#1A2421]">{currentUser.discom}</strong>
-            </span>
-          </div>
+      <section className="space-y-3" hidden={step !== 1}>
+        <BillReviewPanel onConfirm={applyBill} />
+        <AssessmentField id="param-monthly-bill" label="Monthly electricity bill (₹)" value={billInput} max={1e8}
+          change={value => { setBillInput(value); if (!inputError(value, 1e8)) handleBillChange(Number(value)); }}
+          hints={confirmedBill ? 'Demand uses the confirmed bill consumption. You can compare a different demand in the financial scenario.'
+            : 'The standard assessment estimates consumption using a blended ₹8.20/kWh when no bill consumption is confirmed.'}
+          presets={[3500, 6850, 12000, 20000]} />
+        <p className="text-sm text-[var(--sol-muted)]">Monthly demand used in the standard model: {calculation.monthlyConsumptionKwh.toLocaleString('en-IN')} kWh.</p>
+      </section>
 
-          {/* Monthly Bill Control */}
-          <DualParamControl
-            id="param-monthly-bill"
-            label="Monthly Electricity Bill"
-            icon="receipt_long"
-            unit="₹"
-            value={billAmount}
-            onChange={handleBillChange}
-            min={1500}
-            max={35000}
-            step={250}
-            badgeText={`~${calculation.monthlyConsumptionKwh} kWh / mo`}
-            helperText="Estimated based on blended DERC LT-1 slab recovery credit (₹8.20/kWh blended)."
-            presets={[
-              { label: '₹3,500 (~427 kWh)', value: 3500 },
-              { label: '₹6,850 (~835 kWh)', value: 6850 },
-              { label: '₹12,000 (~1,463 kWh)', value: 12000 },
-              { label: '₹20,000 (~2,439 kWh)', value: 20000 },
-            ]}
-          />
+      {step === 2 && <section className="grid gap-3 sm:grid-cols-2">
+        <AssessmentField id="param-terrace-area" label="Usable rooftop area (sq ft)" value={roofInput} max={1e7}
+          change={value => { setRoofInput(value); if (!inputError(value, 1e7)) handleTerraceChange(Number(value)); }}
+          hints="The standard rooftop estimate allows about 95 sq ft per kWp on a flat roof." presets={[150, 400, 650, 1200]} />
+        <AssessmentField id="param-sanctioned-load" label="Sanctioned connected load (kW)" value={loadInput} max={1e4}
+          change={value => { setLoadInput(value); if (!inputError(value, 1e4)) handleLoadChange(Number(value)); }}
+          hints="Use the connected load shown on your electricity bill." presets={[3, 5, 7, 10]} />
+      </section>}
 
-          {/* Terrace Area Control */}
-          <DualParamControl
-            id="param-terrace-area"
-            label="Usable Rooftop Area (RCC Flat)"
-            icon="domain"
-            unit="sq.ft"
-            value={terraceArea}
-            onChange={handleTerraceChange}
-            min={0}
-            max={3500}
-            step={25}
-            badgeText={terraceArea < 90 ? 'Constrained (<90 sq.ft)' : `~${(terraceArea / 95).toFixed(1)} kWp space`}
-            helperText="Standard RCC flat roof requires ~95 sq.ft per kWp for panel layout and inter-row shading clearance."
-            presets={[
-              { label: '150 sq.ft (1.5 kWp)', value: 150 },
-              { label: '400 sq.ft (4.2 kWp)', value: 400 },
-              { label: '650 sq.ft (6.8 kWp)', value: 650 },
-              { label: '1,200 sq.ft (12.6 kWp)', value: 1200 },
-            ]}
-          />
-
-          {/* Sanctioned Load Control */}
-          <DualParamControl
-            id="param-sanctioned-load"
-            label="DISCOM Sanctioned Connected Load"
-            icon="speed"
-            unit="kW"
-            value={sanctionedLoad}
-            onChange={handleLoadChange}
-            min={1.0}
-            max={25.0}
-            step={0.5}
-            badgeText="100% Net-Meter Cap"
-            helperText="DERC Net Metering Regulations cap solar inverter capacity at 100% of consumer sanctioned load."
-            presets={[
-              { label: '3.0 kW', value: 3.0 },
-              { label: '5.0 kW', value: 5.0 },
-              { label: '7.0 kW', value: 7.0 },
-              { label: '10.0 kW', value: 10.0 },
-            ]}
-          />
-
-          {/* Upfront Budget Summary Pill */}
-          <div className="p-3 bg-[#F4F5F0] rounded-lg border border-[#CBD2CA] flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[#0F2D24] text-[18px]">account_balance_wallet</span>
-              <div>
-                <span className="font-semibold text-[#1A2421]">
-                  Budget Ceiling: ₹{(currentUser.upfrontBudgetInr || 150000).toLocaleString('en-IN')}
-                </span>
-                <span className="text-[10px] text-[#606D69] block">
-                  Tariff: {currentUser.tariffCategory} · Connection CA: {currentUser.consumerNumber || 'CA #102948211'}
-                </span>
-              </div>
-            </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FFDEA7] text-[#422000] border border-[#D9822B]/40 font-semibold">
-              PM Surya Ghar Eligible
-            </span>
-          </div>
-        </div>
-
-        {/* Right Column: Physical & Statutory Constraint Diagram (5 cols) */}
-        <div className="lg:col-span-5 space-y-4">
+      {step === 3 && <section className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-3">
           <ConstraintDiagram
             rooftopCapacityKw={rooftopCapacityKw}
             sanctionedLoadCapKw={sanctionedLoadCapKw}
@@ -244,7 +232,6 @@ export const AssessmentPage: React.FC = () => {
             isViable={calculation.isViable}
           />
 
-          {/* Shortfall or Limiting Notice */}
           {calculation.feasibilityNotes && calculation.feasibilityNotes.length > 0 && (
             <AlertBanner
               variant={!calculation.isViable ? 'error' : calculation.limitingFactor === 'roof' || calculation.limitingFactor === 'sanctioned_load' ? 'warning' : 'info'}
@@ -254,13 +241,25 @@ export const AssessmentPage: React.FC = () => {
             </AlertBanner>
           )}
 
+        </div>
+        <div className="sol-panel space-y-2">
+          <h3 className="font-bold">Standard model assumptions</h3>
+          <p className="text-sm">The standard result uses a fixed Delhi NCR yield of 1,334.8 kWh per kWp per year after derating. The optional resource input below changes the financial scenario.</p>
+        </div>
+      </section>}
+
+      <RooftopScenario view={step === 3 ? 'resource' : step === 4 ? 'inputs' : step === 5 ? 'results' : 'hidden'}
+        monthlyKwh={calculation.monthlyConsumptionKwh} roofSqFt={terraceArea} loadLimitKw={sanctionedLoad}
+        confirmedTariff={confirmedBill?.tariffInr} onValidationChange={setScenarioError} onResourceValidationChange={setResourceError} />
+
+      <section className="space-y-4" hidden={step !== 5}>
           {/* Persistence Action Box */}
           <div className="p-3 bg-[#FBFBF9] border border-[#CBD2CA] rounded-lg space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-headline font-bold text-[#1A2421] uppercase tracking-wider">
-                Simulation Persistence
+                Save the assessment
               </span>
-              <span className="text-[10px] font-mono text-[#606D69]">MongoDB</span>
+              <span className="text-[10px] font-mono text-[#606D69]">Standard model</span>
             </div>
 
             <button
@@ -269,16 +268,14 @@ export const AssessmentPage: React.FC = () => {
               disabled={saveStatus === 'saving'}
               className="w-full h-9 bg-[#0F2D24] hover:bg-[#163A2F] text-white rounded font-headline text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
             >
-              <span className="material-symbols-outlined text-[16px]">
-                {saveStatus === 'saving' ? 'sync' : 'save'}
-              </span>
+              <span className="text-[16px]">{saveStatus === 'saving' ? <RefreshCw size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /> : <Save size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" />}</span>
               <span>
-                {saveStatus === 'saving' ? 'Persisting to Database...' : isAuthenticated ? 'Save Scenario to Database' : 'Sign in to save assessments'}
+                {saveStatus === 'saving' ? 'Saving…' : isAuthenticated ? 'Save assessment' : 'Sign in to save assessments'}
               </span>
             </button>
 
             {saveFeedback && (
-              <div
+              <div role={saveStatus === 'error' ? 'alert' : 'status'}
                 className={`text-[11px] p-2 rounded border font-mono ${
                   saveStatus === 'saved'
                     ? 'bg-[#E1EBE6] text-[#0F2D24] border-[#0F2D24]/20'
@@ -294,10 +291,6 @@ export const AssessmentPage: React.FC = () => {
               </div>
             )}
           </div>
-        </div>
-
-      </div>
-
       {isAuthenticated && (
         <section className="rounded-lg border border-[#CBD2CA] bg-white p-4" aria-label="Saved assessments">
           <h2 className="font-semibold">Saved assessments</h2>
@@ -317,12 +310,12 @@ export const AssessmentPage: React.FC = () => {
       )}
 
       {/* Hero Recommendation Tile (Engineered High-Contrast Forest Green) */}
-      <div className="bg-[#0F2D24] text-white rounded-lg p-5 shadow-sm border border-[#163A2F] space-y-4">
+      <div className="sol-work-heading space-y-4">
         
         {/* Top Header Row */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[#D9822B] text-[22px]">solar_power</span>
+            <span className="text-[#D9822B] text-[22px]"><PanelsTopLeft size={22} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#A3D0C4]">
               Recommended Plant Specification
             </span>
@@ -411,9 +404,9 @@ export const AssessmentPage: React.FC = () => {
 
       {/* Comparative Financing Models Matrix */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between border-b border-[#CBD2CA] pb-2">
+        <div className="flex flex-wrap gap-2 items-center justify-between border-b border-[#CBD2CA] pb-2">
           <h2 className="font-headline text-sm font-bold text-[#1A2421] uppercase tracking-wider flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-[18px] text-[#0F2D24]">account_tree</span>
+            <span className="text-[18px] text-[#0F2D24]"><Workflow size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             Solar Deployment Pathways Comparison
           </h2>
           <span className="text-[11px] font-mono text-[#606D69]">3 Models Evaluated</span>
@@ -527,7 +520,7 @@ export const AssessmentPage: React.FC = () => {
       <div className="bg-[#FBFBF9] border border-[#CBD2CA] rounded-lg p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CBD2CA] pb-2.5">
           <div className="flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-[18px] text-[#0F2D24]">verified</span>
+            <span className="text-[18px] text-[#0F2D24]"><ShieldCheck size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             <h2 className="font-headline text-xs font-bold text-[#1A2421] uppercase tracking-wider">
               Engineering Model Specifications &amp; Inspection Protocol
             </h2>
@@ -576,7 +569,7 @@ export const AssessmentPage: React.FC = () => {
         {/* Mandatory Verification Checklist */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           <div className="p-2 bg-[#F4F5F0] rounded border border-[#CBD2CA] flex items-start gap-2">
-            <span className="material-symbols-outlined text-[16px] text-[#0F2D24] mt-0.5 shrink-0">wb_sunny</span>
+            <span className="text-[16px] text-[#0F2D24] mt-0.5 shrink-0"><Sun size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             <div>
               <span className="font-semibold text-[#1A2421] block">Shadow Profiling Window (&ge;94%)</span>
               <span className="text-[11px] text-[#606D69]">Provisional baseline: verify &ge;94% shadow-free sunshine between 09:00 and 16:00 IST using solar pathfinder or 3D scan.</span>
@@ -584,7 +577,7 @@ export const AssessmentPage: React.FC = () => {
           </div>
 
           <div className="p-2 bg-[#F4F5F0] rounded border border-[#CBD2CA] flex items-start gap-2">
-            <span className="material-symbols-outlined text-[16px] text-[#0F2D24] mt-0.5 shrink-0">architecture</span>
+            <span className="text-[16px] text-[#0F2D24] mt-0.5 shrink-0"><DraftingCompass size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             <div>
               <span className="font-semibold text-[#1A2421] block">Structural Load-Bearing (&ge;25 kg/m²)</span>
               <span className="text-[11px] text-[#606D69]">Provisional threshold: confirm RCC terrace dead-load capacity meets or exceeds 25 kg/m² for ballasted or anchored frames.</span>
@@ -592,7 +585,7 @@ export const AssessmentPage: React.FC = () => {
           </div>
 
           <div className="p-2 bg-[#F4F5F0] rounded border border-[#CBD2CA] flex items-start gap-2">
-            <span className="material-symbols-outlined text-[16px] text-[#0F2D24] mt-0.5 shrink-0">electric_meter</span>
+            <span className="text-[16px] text-[#0F2D24] mt-0.5 shrink-0"><Gauge size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             <div>
               <span className="font-semibold text-[#1A2421] block">Distribution Transformer Margin (&gt;15%)</span>
               <span className="text-[11px] text-[#606D69]">Provisional simulation assumption: verify local BSES/TPDDL transformer has &gt;15% reverse power feeding headroom.</span>
@@ -600,7 +593,7 @@ export const AssessmentPage: React.FC = () => {
           </div>
 
           <div className="p-2 bg-[#F4F5F0] rounded border border-[#CBD2CA] flex items-start gap-2">
-            <span className="material-symbols-outlined text-[16px] text-[#0F2D24] mt-0.5 shrink-0">electrical_services</span>
+            <span className="text-[16px] text-[#0F2D24] mt-0.5 shrink-0"><PlugZap size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             <div>
               <span className="font-semibold text-[#1A2421] block">Bi-Directional AMR Meter Line</span>
               <span className="text-[11px] text-[#606D69]">Inspect service intake line to verify readiness for DISCOM smart net-meter swap and earthing pit resistance &le; 5Ω.</span>
@@ -608,10 +601,6 @@ export const AssessmentPage: React.FC = () => {
           </div>
         </div>
       </div>
-
-      <BillReviewPanel onConfirm={applyBill} />
-      <RooftopScenario key={confirmedBill?.revision ?? 0} monthlyKwh={calculation.monthlyConsumptionKwh}
-        roofSqFt={terraceArea} loadLimitKw={sanctionedLoad} confirmedTariff={confirmedBill?.inputs.tariffInr} />
 
       {/* Navigation & Action Footer Deck */}
       <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
@@ -621,7 +610,7 @@ export const AssessmentPage: React.FC = () => {
           className="w-full sm:flex-1 h-11 bg-[#0F2D24] hover:bg-[#163A2F] text-white rounded font-headline text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-colors"
         >
           <span>Proceed to Regulatory Screening</span>
-          <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+          <span className="text-[18px]"><ArrowRight size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
         </button>
 
         <button
@@ -629,11 +618,20 @@ export const AssessmentPage: React.FC = () => {
           onClick={() => setIsExportModalOpen(true)}
           className="w-full sm:w-auto px-5 h-11 bg-white hover:bg-[#F4F5F0] text-[#1A2421] border border-[#CBD2CA] rounded font-headline text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
         >
-          <span className="material-symbols-outlined text-[18px] text-[#0F2D24]">download</span>
+          <span className="text-[18px] text-[#0F2D24]"><Download size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
           <span>Download Feasibility Dossier (.PDF)</span>
         </button>
       </div>
 
+      </section>
+
+      <div className="sol-guide-actions">
+        {step > 0 && <button type="button" className="sol-button sol-button-outline" onClick={() => move(step - 1)}>Previous</button>}
+        {step < steps.length - 1 && <button type="button" className="sol-button sol-button-primary"
+          aria-disabled={Boolean(stepProblem)} onClick={() => { if (!stepProblem) move(step + 1); }}>
+          Next: {steps[step + 1]}
+        </button>}
+      </div>
       {/* Report Export Modal */}
       <ReportExportModal
         isOpen={isExportModalOpen}

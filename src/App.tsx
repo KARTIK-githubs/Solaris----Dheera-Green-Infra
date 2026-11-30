@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Header } from './components/common/Header';
+import { SolarisBrand } from './components/common/SolarisBrand';
 import { BottomNav } from './components/common/BottomNav';
 import { Sidebar } from './components/common/Sidebar';
 import { ConsentModal } from './components/common/ConsentModal';
@@ -8,24 +9,24 @@ import { AiAdvisorModal } from './components/common/AiAdvisorModal';
 
 // Pages
 import { LandingPage } from './pages/LandingPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { EnquiriesPage } from './pages/EnquiriesPage';
-import { InstallationPage } from './pages/InstallationPage';
-import { PerformancePage } from './pages/PerformancePage';
-import { SavingsPage } from './pages/SavingsPage';
-import { DocumentsPage } from './pages/DocumentsPage';
-import { SupportPage } from './pages/SupportPage';
-import { OnboardingPage } from './pages/OnboardingPage';
-import { AssessmentPage } from './pages/AssessmentPage';
-import { RegulationsPage } from './pages/RegulationsPage';
-import { CommunityPage } from './pages/CommunityPage';
-import { OptimiserPage } from './pages/OptimiserPage';
-import { CreditAllocationPage } from './pages/CreditAllocationPage';
-import { MonitoringPage } from './pages/MonitoringPage';
-import { ReportsPage } from './pages/ReportsPage';
-import { AdminPage } from './pages/AdminPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then(module => ({ default: module.DashboardPage })));
+const EnquiriesPage = lazy(() => import('./pages/EnquiriesPage').then(module => ({ default: module.EnquiriesPage })));
+const InstallationPage = lazy(() => import('./pages/InstallationPage').then(module => ({ default: module.InstallationPage })));
+const PerformancePage = lazy(() => import('./pages/PerformancePage').then(module => ({ default: module.PerformancePage })));
+const SavingsPage = lazy(() => import('./pages/SavingsPage').then(module => ({ default: module.SavingsPage })));
+const DocumentsPage = lazy(() => import('./pages/DocumentsPage').then(module => ({ default: module.DocumentsPage })));
+const SupportPage = lazy(() => import('./pages/SupportPage').then(module => ({ default: module.SupportPage })));
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then(module => ({ default: module.OnboardingPage })));
+const AssessmentPage = lazy(() => import('./pages/AssessmentPage').then(module => ({ default: module.AssessmentPage })));
+const RegulationsPage = lazy(() => import('./pages/RegulationsPage').then(module => ({ default: module.RegulationsPage })));
+const CommunityPage = lazy(() => import('./pages/CommunityPage').then(module => ({ default: module.CommunityPage })));
+const OptimiserPage = lazy(() => import('./pages/OptimiserPage').then(module => ({ default: module.OptimiserPage })));
+const CreditAllocationPage = lazy(() => import('./pages/CreditAllocationPage').then(module => ({ default: module.CreditAllocationPage })));
+const MonitoringPage = lazy(() => import('./pages/MonitoringPage').then(module => ({ default: module.MonitoringPage })));
+const ReportsPage = lazy(() => import('./pages/ReportsPage').then(module => ({ default: module.ReportsPage })));
+const AdminPage = lazy(() => import('./pages/AdminPage').then(module => ({ default: module.AdminPage })));
 
 const staffPaths = new Set(['/community', '/optimiser', '/credit-allocation', '/monitoring', '/reports']);
 const previewPaths = new Set(['/dashboard-preview', '/installation', '/performance', '/savings', '/documents', '/monitoring']);
@@ -46,11 +47,9 @@ const RouterView: React.FC = () => {
       if (currentPath !== '/') {
         navigateTo('/login');
       }
-    } else if (isAuthenticated && restricted) {
+    } else if (isAuthenticated && !restricted && (currentPath === '/login' || currentPath === '/signup')) {
       navigateTo('/dashboard');
-    } else if (isAuthenticated && (currentPath === '/login' || currentPath === '/signup')) {
-      navigateTo('/dashboard');
-    } else if (isAuthenticated && needsOnboarding && !hasCompletedOnboarding && !isPublicPath && currentPath !== '/onboarding') {
+    } else if (isAuthenticated && !restricted && needsOnboarding && !hasCompletedOnboarding && !isPublicPath && currentPath !== '/onboarding') {
       // Redirect to onboarding only for new signups who have not yet completed onboarding
       navigateTo('/onboarding');
     } else if (isAuthenticated && hasCompletedOnboarding && currentPath === '/onboarding') {
@@ -155,25 +154,35 @@ const RouterView: React.FC = () => {
   const requiresSession = !isPublicPath;
   let content: React.ReactNode;
   if (requiresSession && isRestoringSession) {
-    content = <p className="p-6" role="status">Restoring your Solaris session…</p>;
+    content = <p className="sol-session-state" role="status">Restoring your Solaris session…</p>;
   } else if (requiresSession && sessionError) {
-    content = <div className="p-6" role="alert">{sessionError} <button type="button" className="underline" onClick={restoreSession}>Retry</button></div>;
-  } else if ((requiresSession && !isAuthenticated) || restricted) {
+    content = <section className="sol-session-state" aria-labelledby="session-title">
+      <h1 id="session-title">Session unavailable</h1>
+      <p role="alert">{sessionError}</p>
+      <button type="button" className="sol-button sol-button-primary" onClick={restoreSession}>Retry session</button>
+    </section>;
+  } else if (requiresSession && !isAuthenticated) {
     content = null;
+  } else if (restricted) {
+    content = <section className="sol-session-state" aria-labelledby="access-title">
+      <h1 id="access-title">Access restricted</h1>
+      <p>This page requires a different Solaris role.</p>
+      <button type="button" className="sol-button sol-button-primary" onClick={() => navigateTo('/dashboard')}>Back to workspace</button>
+    </section>;
   } else {
     content = renderContent();
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAF7] text-[#1C2930] flex flex-col antialiased selection:bg-[#9af4d8] selection:text-[#00725d]">
+    <div className="sol-app flex flex-col antialiased">
       {showAppShell ? (
         <>
           <Header subtitle={getSubtitle()} />
-          <main className="flex-1 w-full pt-20 pb-20 md:pb-8">
+          <main className="flex-1 w-full pt-5 pb-20 md:pt-8 md:pb-8">
             {previewPaths.has(currentPath) && (
               <p className="mx-auto mb-3 max-w-5xl px-4 text-sm text-[#404846]">Demonstration data for installation, generation and savings.</p>
             )}
-            <React.Fragment key={session?.id}>{content}</React.Fragment>
+            <Suspense key={session?.id} fallback={<p className="sol-session-state" role="status">Loading workspace…</p>}>{content}</Suspense>
           </main>
           <Sidebar />
           <BottomNav />
@@ -181,7 +190,14 @@ const RouterView: React.FC = () => {
           <AiAdvisorModal key={session?.id} isOpen={isAiModalOpen} onClose={() => setIsAiModalOpen(false)} />
         </>
       ) : (
-        <main className="flex-1 w-full"><React.Fragment key={session?.id ?? 'public'}>{content}</React.Fragment></main>
+        <main className="flex-1 w-full">
+          {currentPath === '/assessment' && <header className="sol-public-header mb-5">
+            <div className="sol-wrap sol-public-nav">
+              <SolarisBrand />
+              <button className="sol-button sol-button-outline" onClick={() => navigateTo('/login')}>Sign in</button>
+            </div>
+          </header>}
+          <Suspense key={session?.id ?? 'public'} fallback={<p className="sol-session-state" role="status">Loading Solaris…</p>}>{content}</Suspense></main>
       )}
     </div>
   );

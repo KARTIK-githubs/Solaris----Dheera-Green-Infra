@@ -1,6 +1,6 @@
 import type { RooftopScenarioInput, SolarResource } from '../utils/solarScenario';
 import type { OptimisationParams, SolarCalculationResult } from '../types';
-import type { QuoteDraft, QuoteBook, Installation, Maintenance, Notice } from './operations';
+import type { QuoteDraft, QuoteBook, Installation, Maintenance, Notice, OperationsSummary } from './operations';
 
 export interface AccountSession {
   id: string;
@@ -94,6 +94,7 @@ export type EnquiryAction = { employeeId: string } | { stage: string } | { note:
 export type EnquiryEmployee = { id: string; name: string };
 
 export const apiClient = {
+  getOperationsSummary: () => request<OperationsSummary>('/workflows/summary'),
   getQuoteBook: (leadId: string) => request<QuoteBook>(`/workflows/leads/${encodeURIComponent(leadId)}/quotes`),
   draftQuote: (leadId: string, draft: QuoteDraft) =>
     request<QuoteBook>(`/workflows/leads/${encodeURIComponent(leadId)}/quotes`, 'POST', draft),

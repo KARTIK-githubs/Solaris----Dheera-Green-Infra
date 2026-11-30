@@ -50,6 +50,55 @@ function scope(account: Principal, project = false): Scope {
   return {};
 }
 
+function aggregateScope(access: Scope) {
+  return Object.fromEntries(Object.entries(access).map(([key, id]) => [key, new Types.ObjectId(id)]));
+}
+
+operationsRouter.get('/summary', endpoint(async (_req, res) => {
+  const account = actor(res);
+  const customer = account.role === 'customer';
+  const day = today();
+  const currentQuotes = [
+    { $match: { stage: { $in: ['assessment', 'quotation'] } } },
+    { $project: { location: 1, quote: { $arrayElemAt: [{ $ifNull: ['$quotes', []] }, -1] } } },
+    { $match: { 'quote.state': customer ? 'approved' : 'draft', 'quote.validThrough': { $gte: day },
+      ...(customer && { 'quote.wasApproved': true }) } }
+  ];
+  const [leadResults, installations, maintenance, assessments] = await Promise.all([
+    Lead.aggregate<{
+      pipeline: { stage: string; count: number }[];
+      unassigned?: { count: number }[];
+      quoteCount: { count: number }[];
+      quoteQueue: { id: string; location: string; revision: number; validThrough: string }[];
+    }>([
+      { $match: aggregateScope(scope(account)) },
+      { $facet: {
+        pipeline: [{ $group: { _id: '$stage', count: { $sum: 1 } } }, { $project: { _id: 0, stage: '$_id', count: 1 } }],
+        ...(account.role === 'admin' && { unassigned: [{ $match: { employeeId: null, stage: { $nin: ['won', 'lost'] } } }, { $count: 'count' }] }),
+        quoteCount: [...currentQuotes, { $count: 'count' }],
+        quoteQueue: [
+          ...currentQuotes,
+          { $sort: { 'quote.validThrough': 1, _id: 1 } }, { $limit: 8 },
+          { $project: { _id: 0, id: { $toString: '$_id' }, location: 1, revision: '$quote.revision', validThrough: '$quote.validThrough' } }
+        ]
+      } }
+    ]),
+    Lead.countDocuments({ ...scope(account, true), 'project.stage': { $exists: true, $ne: 'completed' } }),
+    ServiceRequest.countDocuments({ ...scope(account), projectId: { $exists: true }, status: { $ne: 'closed' } }),
+    customer ? Assessment.countDocuments({ ownerId: account.id }) : Promise.resolve(undefined)
+  ]);
+  const lead = leadResults[0];
+  return success(res, {
+    pipeline: lead?.pipeline ?? [],
+    unassigned: account.role === 'admin' ? lead?.unassigned?.[0]?.count ?? 0 : undefined,
+    pendingQuotes: lead?.quoteCount[0]?.count ?? 0,
+    quoteQueue: lead?.quoteQueue ?? [],
+    activeInstallations: installations,
+    openMaintenance: maintenance,
+    assessments
+  });
+}));
+
 function event(account: Principal, type: string, message: string, recipients: unknown[] = []) {
   return { type, message, recipients: [...new Set(recipients.filter(Boolean).map(String))], at: new Date(), actorId: account.id };
 }
@@ -466,7 +515,7 @@ operationsRouter.patch('/maintenance/:id', requireRole('employee', 'admin'), lim
 type Notice = { id: string; message: string; at: Date; source: string };
 
 function notices(field: string, source: string, recipient: Types.ObjectId, access: Scope) {
-  const scoped = Object.fromEntries(Object.entries(access).map(([key, id]) => [key, new Types.ObjectId(id)]));
+  const scoped = aggregateScope(access);
   const recipientField = field + '.recipients';
   return [
     { $match: { ...scoped, [recipientField]: recipient } },

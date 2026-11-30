@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { apiClient } from '../services/apiClient';
 import type { CommunityMember } from '../types';
@@ -7,7 +7,7 @@ import { allocateCommunity, projectRooftop, type RooftopScenarioInput, type Sola
 const number = (value: number, digits = 1) => value.toLocaleString('en-IN', { maximumFractionDigits: digits });
 const money = (value: number) => `₹${number(value, 0)}`;
 const years = (value: number | null) => value === null ? 'Not reached' : `${number(value, 2)} yr`;
-const fieldClass = 'h-9 rounded border border-[#CBD2CA] bg-white px-2 text-sm text-[#0F2D24]';
+const fieldClass = 'sol-field';
 
 function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (next: number) => void }) {
   return <label className="grid gap-1 text-xs font-semibold">
@@ -29,10 +29,36 @@ const rooftopFields: [keyof ScenarioInputs, string][] = [
   ['years', 'Projection term (years)']
 ];
 
-export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTariff }: Pick<RooftopScenarioInput, 'monthlyKwh' | 'roofSqFt' | 'loadLimitKw'> & { confirmedTariff?: number }) {
-  const [values, setValues] = useState<ScenarioInputs>({
-    monthlyKwh, roofSqFtPerKwp: 95, dailyIrradiationKwhM2: 4.5, performanceRatioPct: 80,
-    tariffInrPerKwh: confirmedTariff ?? 8.2, costInrPerKwp: 50000, subsidyInr: 0, financedPct: 0,
+function CashFlowChart({ data }: { data: readonly { year: number; cumulativeInr: number }[] }) {
+  const first = data[0];
+  const last = data.at(-1);
+  if (!first || !last) return null;
+  const limit = Math.max(1, ...data.map(item => Math.abs(item.cumulativeInr)));
+  return <figure className="sol-chart">
+    <figcaption>Estimated cumulative cash flow</figcaption>
+    <p className="text-xs text-[var(--sol-muted)]">Indian rupees. Bars show positive and negative balances relative to zero.</p>
+    <div className="sol-chart-bars" aria-hidden="true">
+      {data.map(item => <div className="sol-chart-column" key={item.year}>
+        <div><i style={{ height: Math.max(0, item.cumulativeInr / limit * 100) + '%' }} /></div>
+        <div><i className="sol-chart-negative" style={{ height: Math.max(0, -item.cumulativeInr / limit * 100) + '%' }} /></div>
+      </div>)}
+    </div>
+    <div className="flex justify-between gap-2 text-xs">
+      <p>Year {first.year} · {money(first.cumulativeInr)}</p><p>Year {last.year} · {money(last.cumulativeInr)}</p>
+    </div>
+    <p className="mt-1 text-xs text-[var(--sol-muted)]">Exact values are listed in the table below.</p>
+  </figure>;
+}
+
+export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTariff, view, onValidationChange, onResourceValidationChange }: Pick<RooftopScenarioInput, 'monthlyKwh' | 'roofSqFt' | 'loadLimitKw'> & {
+  confirmedTariff?: number;
+  view: 'resource' | 'inputs' | 'results' | 'hidden';
+  onValidationChange: (error: string) => void;
+  onResourceValidationChange: (error: string) => void;
+}) {
+  const [values, setValues] = useState<Partial<Pick<ScenarioInputs, 'tariffInrPerKwh' | 'monthlyKwh'>> & Omit<ScenarioInputs, 'tariffInrPerKwh' | 'monthlyKwh'>>({
+    roofSqFtPerKwp: 95, dailyIrradiationKwhM2: 4.5, performanceRatioPct: 80,
+    costInrPerKwp: 50000, subsidyInr: 0, financedPct: 0,
     interestPct: 8.5, loanMonths: 60, annualMaintenancePct: 1.2, annualTariffGrowthPct: 0,
     annualDegradationPct: 0.7, discountPct: 8, years: 20
   });
@@ -45,7 +71,11 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTa
   const [resource, setResource] = useState<SolarResource | null>(null);
   const [loading, setLoading] = useState(false);
   const [resourceError, setResourceError] = useState('');
-  const currentInputs = { ...values, roofSqFt, loadLimitKw, subsidyEligible: eligible };
+  const currentInputs = {
+    ...values, monthlyKwh: values.monthlyKwh ?? monthlyKwh,
+    tariffInrPerKwh: values.tariffInrPerKwh ?? confirmedTariff ?? 8.2,
+    roofSqFt, loadLimitKw, subsidyEligible: eligible
+  };
   const advisoryKey = currentUser.id + JSON.stringify(currentInputs);
   let model: ReturnType<typeof projectRooftop> | undefined;
   let inputError = '';
@@ -54,6 +84,12 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTa
   } catch (error) {
     inputError = error instanceof Error ? error.message : 'Check the scenario inputs.';
   }
+
+  const irradiationError = !Number.isFinite(values.dailyIrradiationKwhM2) || values.dailyIrradiationKwhM2 < 0.01 || values.dailyIrradiationKwhM2 > 15
+    ? 'Enter daily irradiation between 0.01 and 15 kWh/m²/day.' : '';
+
+  useEffect(() => onValidationChange(inputError), [inputError, onValidationChange]);
+  useEffect(() => onResourceValidationChange(irradiationError), [irradiationError, onResourceValidationChange]);
 
   async function explain(staffDraft: boolean) {
     setAdvisoryLoading(true);
@@ -77,10 +113,10 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTa
     setLoading(false);
   }
 
-  return <details className="rounded-lg border border-[#CBD2CA] bg-[#F4F5F0] p-4 text-[#0F2D24]">
-    <summary className="cursor-pointer font-headline font-semibold">Rooftop financial scenario</summary>
-    <div className="mt-4 space-y-4">
-      <p className="text-sm">Uses the assessment’s roof area and load limit. You can edit the starting demand and assumptions here. This scenario is separate from the saved assessment.</p>
+  if (view === 'hidden') return null;
+  return <section className="sol-panel space-y-4" aria-label={view === 'resource' ? 'Solar resource' : view === 'inputs' ? 'Financial assumptions' : 'Financial scenario results'}>
+      {view === 'resource' && <>
+      <h3 className="font-bold">Solar resource for the financial scenario</h3>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="grid gap-1 text-xs font-semibold">Latitude
           <input className={fieldClass} value={latitude} onChange={event => setLatitude(event.target.value)} inputMode="decimal" disabled={loading} />
@@ -98,8 +134,18 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTa
         {resourceError || (resource ? `NASA POWER horizontal climatology at ${resource.latitude}, ${resource.longitude}. Retrieved ${new Date(resource.fetchedAt).toLocaleDateString('en-IN')}.`
           : 'Irradiation is a manual planning assumption. NASA POWER lookup is optional.')}
       </p>
+      <NumberField label="Daily irradiation (kWh/m²/day)" value={values.dailyIrradiationKwhM2} onChange={value => {
+        setValues(previous => ({ ...previous, dailyIrradiationKwhM2: value }));
+        setResource(null);
+        setResourceError('');
+      }} />
+      {irradiationError && <p className="sol-form-error" role="alert">{irradiationError}</p>}
+      </>}
+      {view === 'inputs' && <>
+      <p className="text-sm">Uses the current roof and load. Starting demand follows the standard assessment until you override it. The financial projection is separate from the saved standard assessment.</p>
+      <p className="text-sm">Irradiation source: {resource ? 'NASA POWER at ' + resource.latitude + ', ' + resource.longitude : 'Manual assumption'}.</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {rooftopFields.map(([key, label]) => <NumberField key={key} label={label} value={values[key]} onChange={value => {
+        {rooftopFields.map(([key, label]) => <NumberField key={key} label={label} value={currentInputs[key]} onChange={value => {
           setValues(previous => ({ ...previous, [key]: value }));
           if (key === 'dailyIrradiationKwhM2') {
             setResource(null);
@@ -109,8 +155,11 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTa
       </div>
       <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={eligible}
         onChange={event => setEligible(event.target.checked)} /> Apply subsidy only if eligibility is confirmed</label>
-      {inputError && <p role="status" className="text-sm text-red-800">{inputError}</p>}
-      {model && <>
+      </>}
+      {view !== 'resource' && inputError && <p role="alert" className="sol-form-error">{inputError}</p>}
+      {view === 'results' && model && <>
+        <h3 className="sol-panel-title">Financial scenario</h3>
+        <p className="text-sm">Irradiation source: {resource ? 'NASA POWER horizontal climatology' : 'Manual assumption'}. Estimates depend on the financial inputs chosen in the previous step.</p>
         <dl className="grid grid-cols-2 gap-3 rounded bg-white p-3 text-sm sm:grid-cols-3">
           {([
             ['Annual demand', `${number(model.annualDemandKwh)} kWh`], ['Recommended capacity', `${number(model.capacityKwp)} kWp`],
@@ -130,7 +179,8 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTa
           {advisoryLoading && <p role="status">Preparing an explanation…</p>}
           {advisory?.key === advisoryKey && <p role="status" className="whitespace-pre-wrap rounded bg-white p-3">{advisory.reply}</p>}
         </div>}
-        <div className="overflow-x-auto rounded bg-white p-2">
+        <CashFlowChart data={model.projection} />
+        <div className="sol-table-scroll" tabIndex={0} role="region" aria-label="Annual cash flow data">
           <table className="w-full whitespace-nowrap text-left text-xs">
             <caption className="pb-2 text-left font-semibold">Estimated annual cash flows</caption>
             <thead><tr>{['Year', 'kWh', 'Savings', 'Maintenance', 'Debt payments', 'Net', 'Cumulative'].map(label =>
@@ -143,8 +193,7 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTa
           </table>
         </div>
       </>}
-    </div>
-  </details>;
+  </section>;
 }
 
 export function CommunityScenario({ members, roofSqFt, budget }: { members: CommunityMember[]; roofSqFt: number; budget: number }) {
@@ -165,7 +214,7 @@ export function CommunityScenario({ members, roofSqFt, budget }: { members: Comm
   } catch (error) {
     inputError = error instanceof Error ? error.message : 'Check the scenario inputs.';
   }
-  return <details className="rounded-lg border border-[#CBD2CA] bg-[#F4F5F0] p-4 text-[#0F2D24]">
+  return <details className="sol-disclosure">
     <summary className="cursor-pointer font-headline font-semibold">Subscribed household allocation scenario</summary>
     <div className="mt-4 space-y-4">
       <p className="text-sm">{subscriptions.length} households have signed consent and deposited. This estimate uses the solver’s shared roof and project budget, 95 sq ft/kWp, and household demand and upfront budget caps. Allocations and estimated bill savings are for planning.</p>
@@ -180,7 +229,7 @@ export function CommunityScenario({ members, roofSqFt, budget }: { members: Comm
         <NumberField label="Tariff (₹/kWh)" value={tariff} onChange={setTariff} />
       </div>
       {inputError && <p role="status" className="text-sm text-red-800">{inputError}</p>}
-      {model && <div className="overflow-x-auto">
+      {model && <div className="sol-table-scroll" tabIndex={0} role="region" aria-label="Household allocation estimates">
         <p className="text-sm font-semibold">Capacity allocated: {number(model.capacityKwp, 3)} kWp · {money(model.capacityKwp * cost)} upfront</p>
         {model.allocations.length === 0 ? <p className="mt-2 text-sm">No feasible subscribed allocation.</p> :
           <table className="mt-2 w-full whitespace-nowrap text-left text-xs">
@@ -188,7 +237,9 @@ export function CommunityScenario({ members, roofSqFt, budget }: { members: Comm
               <th scope="col" className="p-2" key={label}>{label}</th>)}</tr></thead>
             <tbody>{model.allocations.map(row => <tr key={row.id} className="border-t border-[#CBD2CA]">
               <td className="p-2">{subscriptions.find(m => m.id === row.id)?.flatNumber ?? row.id}</td>
-              <td className="p-2">{number(row.capacityKwp, 3)}</td><td className="p-2">{money(row.investmentInr)}</td>
+              <td className="p-2">{number(row.capacityKwp, 3)}
+                <meter className="sol-allocation-meter" aria-hidden="true" min={0} max={model.capacityKwp || 1} value={row.capacityKwp} />
+              </td><td className="p-2">{money(row.investmentInr)}</td>
               <td className="p-2">{money(row.annualSavingsInr)}</td>
             </tr>)}</tbody>
           </table>}

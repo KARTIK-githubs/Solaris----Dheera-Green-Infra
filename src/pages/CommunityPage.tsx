@@ -1,3 +1,5 @@
+import { Activity, ArrowRight, CircleCheck, CircleX, FileDown, FilePenLine, Gauge, Gavel, History, Hourglass, ListChecks, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Table2, TriangleAlert, UserCheck, UserPlus, Vote } from 'lucide-react';
+import { WorkspaceDialog } from '../components/common/WorkspaceDialog';
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { CommunityMember } from '../types';
@@ -138,28 +140,28 @@ export const CommunityPage: React.FC = () => {
       case 'signed_deposited':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#E1EBE6] text-[#0F2D24] border border-[#CBD8D2]">
-            <span className="material-symbols-outlined text-[12px]">check_circle</span>
+            <span className="text-[12px]"><CircleCheck size={12} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             Signed &amp; Deposited
           </span>
         );
       case 'kyc_verified':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#F4F5F0] text-[#1A2421] border border-[#CBD2CA]">
-            <span className="material-symbols-outlined text-[12px]">verified</span>
+            <span className="text-[12px]"><ShieldCheck size={12} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             KYC Verified
           </span>
         );
       case 'pending_invite':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#FFDEA7] text-[#422000] border border-[#D9822B]/40">
-            <span className="material-symbols-outlined text-[12px]">hourglass_top</span>
+            <span className="text-[12px]"><Hourglass size={12} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             Pending Invite
           </span>
         );
       case 'withdrawn':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#FFF0F0] text-[#BA1A1A] border border-[#BA1A1A]/30">
-            <span className="material-symbols-outlined text-[12px]">cancel</span>
+            <span className="text-[12px]"><CircleX size={12} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             Withdrawn (Excluded)
           </span>
         );
@@ -171,51 +173,22 @@ export const CommunityPage: React.FC = () => {
   return (
     <div className="flex flex-col w-full pb-16 max-w-5xl mx-auto px-4 sm:px-6 animate-in fade-in space-y-6">
       
-      {/* Header & Context Bar */}
-      <div className="pt-2 pb-1 border-b border-[#CBD2CA] space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#E1EBE6] text-[#0F2D24] text-[10px] font-mono font-bold uppercase tracking-wider border border-[#CBD8D2]">
-              <span className="material-symbols-outlined text-[14px]">groups</span>
-              Step 3 of 4 • Community Workspace
-            </span>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#F4F5F0] text-[#374340] border border-[#CBD2CA]">
-              DERC VNM Guidelines 2024
-            </span>
-          </div>
-
-          {/* Sync Button */}
-          <button
-            type="button"
-            onClick={handleManualRefresh}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white hover:bg-[#F4F5F0] text-[#1A2421] text-[11px] font-mono font-medium border border-[#CBD2CA] shadow-2xs transition-colors disabled:opacity-50"
-            title="Refetch community project and participant roster from MongoDB"
-          >
-            <span className={`material-symbols-outlined text-[14px] ${isRefreshing ? 'animate-spin' : ''}`}>
-              refresh
-            </span>
-            <span>{isRefreshing ? 'Reconciling...' : 'Sync from Database'}</span>
-          </button>
-        </div>
-
-        <div>
-          <h1 className="font-headline text-2xl sm:text-3xl text-[#0F2D24] tracking-tight font-bold">
-            {community.name}
-          </h1>
-          <p className="text-xs sm:text-sm text-[#374340] mt-0.5">
-            {community.location} · Coordinator: <strong>{community.coordinatorName}</strong> ({community.coordinatorRole})
-          </p>
-        </div>
-      </div>
+      <header className="sol-assessment-heading space-y-2">
+        <p className="sol-kicker"><span /> Community solar workspace</p>
+        <h1>{community.name}</h1>
+        <p className="text-sm text-[var(--sol-muted)]">{community.location} · Coordinator: {community.coordinatorName} ({community.coordinatorRole})</p>
+        <button type="button" className="sol-button sol-button-outline" disabled={isRefreshing} onClick={handleManualRefresh}>
+          {isRefreshing ? 'Refreshing…' : 'Refresh participant roster'}
+        </button>{' '}
+        <button type="button" className="sol-button sol-button-primary" onClick={() => navigateTo('/optimiser')}>Model household allocation</button>
+      </header>
 
       {/* Synthetic Demo Roster Disclosure Banner */}
       <AlertBanner
         variant="assumption"
-        code="[SYNTHETIC DEMONSTRATION ROSTER]"
-        title="Simulation Data Notice"
+        title="Demonstration roster"
       >
-        All 20 participant identities, flat allocations, consumer account (CA) numbers, simulated escrow balances, and KYC statuses shown in this workspace are synthetic test data engineered for simulation and viva demonstration purposes. No real-world consumer accounts, utility verification, or financial transactions have occurred.
+        The seeded community records use fictional participants, account identifiers and payment balances. Use them to explore the planner and allocation workflows.
       </AlertBanner>
 
       {/* Backend / Action Feedback Banner */}
@@ -232,7 +205,7 @@ export const CommunityPage: React.FC = () => {
       <div className="bg-[#FBFBF9] border border-[#CBD2CA] rounded-lg p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CBD2CA] pb-2.5">
           <div className="flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-[18px] text-[#0F2D24]">monitoring</span>
+            <span className="text-[18px] text-[#0F2D24]"><Activity size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             <h2 className="font-headline text-xs font-bold text-[#1A2421] uppercase tracking-wider">
               Cohort Capitalization &amp; Physical Allocation State
             </h2>
@@ -312,11 +285,10 @@ export const CommunityPage: React.FC = () => {
       </div>
 
       {/* Segmented Section Tabs */}
-      <div className="flex items-center border-b border-[#CBD2CA]" role="tablist">
+      <nav className="flex flex-wrap gap-2" aria-label="Community workspace views">
         <button
           type="button"
-          role="tab"
-          aria-selected={activeTab === 'roster'}
+          aria-pressed={activeTab === 'roster'}
           onClick={() => setActiveTab('roster')}
           className={`py-2 px-4 text-xs font-headline font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'roster'
@@ -324,14 +296,13 @@ export const CommunityPage: React.FC = () => {
               : 'border-transparent text-[#606D69] hover:text-[#1A2421]'
           }`}
         >
-          <span className="material-symbols-outlined text-[16px]">table_rows</span>
+          <span className="text-[16px]"><Table2 size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
           <span>Participant Ledger ({community.members.length})</span>
         </button>
 
         <button
           type="button"
-          role="tab"
-          aria-selected={activeTab === 'governance'}
+          aria-pressed={activeTab === 'governance'}
           onClick={() => setActiveTab('governance')}
           className={`py-2 px-4 text-xs font-headline font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'governance'
@@ -339,14 +310,13 @@ export const CommunityPage: React.FC = () => {
               : 'border-transparent text-[#606D69] hover:text-[#1A2421]'
           }`}
         >
-          <span className="material-symbols-outlined text-[16px]">gavel</span>
+          <span className="text-[16px]"><Gavel size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
           <span>Statutory Governance</span>
         </button>
 
         <button
           type="button"
-          role="tab"
-          aria-selected={activeTab === 'timeline'}
+          aria-pressed={activeTab === 'timeline'}
           onClick={() => setActiveTab('timeline')}
           className={`py-2 px-4 text-xs font-headline font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'timeline'
@@ -354,10 +324,10 @@ export const CommunityPage: React.FC = () => {
               : 'border-transparent text-[#606D69] hover:text-[#1A2421]'
           }`}
         >
-          <span className="material-symbols-outlined text-[16px]">history</span>
+          <span className="text-[16px]"><History size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
           <span>Audit Log Timeline</span>
         </button>
-      </div>
+      </nav>
 
       {/* TAB 1: High-Density Technical Participant Ledger */}
       {activeTab === 'roster' && (
@@ -368,9 +338,7 @@ export const CommunityPage: React.FC = () => {
             <div className="flex flex-1 items-center gap-2">
               {/* Search input */}
               <div className="relative flex-1 max-w-sm">
-                <span className="material-symbols-outlined text-[16px] text-[#606D69] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                  search
-                </span>
+                <span className="text-[16px] text-[#606D69] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"><Search size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                 <input
                   type="text"
                   placeholder="Filter by Flat, Tower, Owner, CA..."
@@ -403,7 +371,7 @@ export const CommunityPage: React.FC = () => {
                 title={isAuthenticated ? "Invites require the business workflow update" : undefined}
                 className="px-3 py-1.5 bg-white hover:bg-[#F4F5F0] text-[#1A2421] border border-[#CBD2CA] rounded text-xs font-semibold flex items-center gap-1 shadow-2xs transition-colors"
               >
-                <span className="material-symbols-outlined text-[15px] text-[#0F2D24]">person_add</span>
+                <span className="text-[15px] text-[#0F2D24]"><UserPlus size={15} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                 <span>Invite Member</span>
               </button>
             </div>
@@ -411,7 +379,7 @@ export const CommunityPage: React.FC = () => {
 
           {/* High-Density Engineering Table */}
           <div className="bg-white border border-[#CBD2CA] rounded-lg overflow-hidden shadow-2xs">
-            <div className="overflow-x-auto">
+            <div className="sol-table-scroll" tabIndex={0} role="region" aria-label="Community participant table">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-[#F4F5F0] border-b border-[#CBD2CA] text-[#606D69] font-mono text-[11px] uppercase tracking-wider">
@@ -540,7 +508,7 @@ export const CommunityPage: React.FC = () => {
         <div className="bg-[#FBFBF9] border border-[#CBD2CA] rounded-lg p-4 space-y-4">
           <div className="flex items-center justify-between border-b border-[#CBD2CA] pb-2.5">
             <div className="flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[18px] text-[#0F2D24]">fact_check</span>
+              <span className="text-[18px] text-[#0F2D24]"><ListChecks size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <h2 className="font-headline text-xs font-bold text-[#1A2421] uppercase tracking-wider">
                 Statutory Compliance &amp; Legal Instruments
               </h2>
@@ -555,7 +523,7 @@ export const CommunityPage: React.FC = () => {
             <div className="p-3.5 bg-white rounded border border-[#CBD2CA] space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[#0F2D24] text-[20px]">how_to_vote</span>
+                  <span className="text-[#0F2D24] text-[20px]"><Vote size={20} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                   <div>
                     <h3 className="font-headline text-xs font-bold text-[#1A2421]">
                       1. RWA Special General Meeting (SGM) Resolution
@@ -578,7 +546,7 @@ export const CommunityPage: React.FC = () => {
             <div className="p-3.5 bg-white rounded border border-[#CBD2CA] space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[#0F2D24] text-[20px]">gavel</span>
+                  <span className="text-[#0F2D24] text-[20px]"><Gavel size={20} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                   <div>
                     <h3 className="font-headline text-xs font-bold text-[#1A2421]">
                       2. Common Terrace Access Agreement
@@ -601,7 +569,7 @@ export const CommunityPage: React.FC = () => {
             <div className="p-3.5 bg-white rounded border border-[#CBD2CA] space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[#D9822B] text-[20px]">edit_document</span>
+                  <span className="text-[#D9822B] text-[20px]"><FilePenLine size={20} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
                   <div>
                     <h3 className="font-headline text-xs font-bold text-[#1A2421]">
                       3. Illustrative Planning Ledger (Form A-VNM Compatibility)
@@ -631,7 +599,7 @@ export const CommunityPage: React.FC = () => {
         <div className="bg-[#FBFBF9] border border-[#CBD2CA] rounded-lg p-4 space-y-4">
           <div className="flex items-center justify-between border-b border-[#CBD2CA] pb-2.5">
             <div className="flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[18px] text-[#0F2D24]">history</span>
+              <span className="text-[18px] text-[#0F2D24]"><History size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <h2 className="font-headline text-xs font-bold text-[#1A2421] uppercase tracking-wider">
                 Append-Only Audit Trail
               </h2>
@@ -641,7 +609,7 @@ export const CommunityPage: React.FC = () => {
 
           <div className="space-y-3 font-mono text-xs">
             <div className="p-2.5 bg-white rounded border border-[#CBD2CA] flex items-start gap-2.5">
-              <span className="material-symbols-outlined text-[16px] text-[#0F2D24] shrink-0 mt-0.5">verified</span>
+              <span className="text-[16px] text-[#0F2D24] shrink-0 mt-0.5"><ShieldCheck size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <div className="space-y-0.5 flex-1">
                 <div className="flex justify-between items-baseline">
                   <span className="font-bold text-[#1A2421]">COHORT_SEEDED</span>
@@ -654,7 +622,7 @@ export const CommunityPage: React.FC = () => {
             </div>
 
             <div className="p-2.5 bg-white rounded border border-[#CBD2CA] flex items-start gap-2.5">
-              <span className="material-symbols-outlined text-[16px] text-[#D9822B] shrink-0 mt-0.5">tune</span>
+              <span className="text-[16px] text-[#D9822B] shrink-0 mt-0.5"><SlidersHorizontal size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <div className="space-y-0.5 flex-1">
                 <div className="flex justify-between items-baseline">
                   <span className="font-bold text-[#1A2421]">SOLVER_REBALANCE</span>
@@ -667,7 +635,7 @@ export const CommunityPage: React.FC = () => {
             </div>
 
             <div className="p-2.5 bg-white rounded border border-[#CBD2CA] flex items-start gap-2.5">
-              <span className="material-symbols-outlined text-[16px] text-[#0F2D24] shrink-0 mt-0.5">electric_meter</span>
+              <span className="text-[16px] text-[#0F2D24] shrink-0 mt-0.5"><Gauge size={16} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
               <div className="space-y-0.5 flex-1">
                 <div className="flex justify-between items-baseline">
                   <span className="font-bold text-[#1A2421]">DISCOM_CAP_ENFORCED</span>
@@ -684,14 +652,12 @@ export const CommunityPage: React.FC = () => {
 
       {/* Confirmation Modal for Lifecycle Status Changes */}
       {confirmModal.isOpen && confirmModal.member && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
+        <WorkspaceDialog labelledBy="community-member-confirmation" busy={isUpdating} onDismiss={() => setConfirmModal({ isOpen: false, member: null, targetStatus: null })}>
           <div className="bg-[#FBFBF9] border border-[#CBD2CA] rounded-lg max-w-md w-full p-5 space-y-4 shadow-lg animate-in fade-in">
             <div className="flex items-center justify-between border-b border-[#CBD2CA] pb-2.5">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[20px] text-[#0F2D24]">
-                  {confirmModal.targetStatus === 'withdrawn' ? 'warning' : 'person_check'}
-                </span>
-                <h3 className="font-headline text-sm font-bold text-[#1A2421]">
+                <span className="text-[20px] text-[#0F2D24]">{confirmModal.targetStatus === 'withdrawn' ? <TriangleAlert size={20} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /> : <UserCheck size={20} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" />}</span>
+                <h3 id="community-member-confirmation" className="font-headline text-sm font-bold text-[#1A2421]">
                   {confirmModal.targetStatus === 'withdrawn' ? 'Confirm Participant Withdrawal' : 'Confirm Participant Re-admission'}
                 </h3>
               </div>
@@ -699,6 +665,7 @@ export const CommunityPage: React.FC = () => {
                 type="button"
                 onClick={() => setConfirmModal({ isOpen: false, member: null, targetStatus: null })}
                 disabled={isUpdating}
+                aria-label="Close confirmation"
                 className="text-[#606D69] hover:text-[#1A2421] text-lg font-bold"
               >
                 &times;
@@ -745,7 +712,7 @@ export const CommunityPage: React.FC = () => {
                     : 'bg-[#0F2D24] hover:bg-[#163A2F]'
                 } disabled:opacity-50`}
               >
-                {isUpdating && <span className="material-symbols-outlined text-[14px] animate-spin">sync</span>}
+                {isUpdating && <span className="text-[14px] animate-spin"><RefreshCw size={14} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>}
                 <span>
                   {isUpdating
                     ? 'Persisting to MongoDB...'
@@ -756,7 +723,7 @@ export const CommunityPage: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </WorkspaceDialog>
       )}
 
       {/* Bottom Actions Deck */}
@@ -767,7 +734,7 @@ export const CommunityPage: React.FC = () => {
           className="w-full sm:flex-1 h-11 bg-[#0F2D24] hover:bg-[#163A2F] text-white rounded font-headline text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-colors"
         >
           <span>Proceed to Credit Allocation Ledger</span>
-          <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+          <span className="text-[18px]"><ArrowRight size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
         </button>
 
         <button
@@ -775,7 +742,7 @@ export const CommunityPage: React.FC = () => {
           onClick={() => setIsExportOpen(true)}
           className="w-full sm:w-auto px-5 h-11 bg-white hover:bg-[#F4F5F0] text-[#1A2421] border border-[#CBD2CA] rounded font-headline text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
         >
-          <span className="material-symbols-outlined text-[18px] text-[#0F2D24]">picture_as_pdf</span>
+          <span className="text-[18px] text-[#0F2D24]"><FileDown size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
           <span>Export Community Dossier (.PDF)</span>
         </button>
       </div>

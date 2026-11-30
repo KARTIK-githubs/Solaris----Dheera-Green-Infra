@@ -120,3 +120,9 @@ Final local verification passed with 61 automated tests against disposable Mongo
 ### Phase 4 merged
 
 PR #4 merged into main as `554d65f06955d89f2f71ff15c82c8cd73cfd565d`. [Main CI passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46326062251) with all 61 tests, TypeScript and the production build. Hosted Preview smoke testing remains outstanding because of the Vercel rate limit. Private document bytes still require configured storage, and production MongoDB connectivity remains unresolved. Production authentication and access settings were left unchanged.
+
+## Phase 5 · Interface and workflow redesign
+
+PR #5 on `revamp/solaris-ui` completes the visual system, public and authentication experience, six-step assessment, role-scoped summaries, quotation comparison, installation and support presentation, notifications, community planning and audit views. The existing calculation, persistence and permission models remain in place. See [Phase 5 interface and verification](docs/phase-5.md).
+
+Local verification passed with 62 tests, TypeScript and the production build. Chromium passed guided assessment, four viewport widths, keyboard and contrast checks, and the customer, employee and administrator quotation-to-service workflow. The initial JavaScript chunk measured about 294 kB uncompressed, with OCR still loaded on demand. Hosted Preview and a full assistive-technology audit remain outstanding. No production environment or database changes were made.

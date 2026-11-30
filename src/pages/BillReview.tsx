@@ -29,11 +29,11 @@ export function BillReviewPanel({ onConfirm }: { onConfirm: (inputs: BillInputs)
     }
   }
 
-  return <details className="rounded-lg border border-[#CBD2CA] bg-[#F4F5F0] p-4 text-[#0F2D24]">
+  return <details className="sol-disclosure">
     <summary className="cursor-pointer font-headline font-semibold">Use an electricity bill</summary>
     <div className="mt-3 space-y-3">
-      <p className="text-sm">Bills are processed in this browser and never uploaded. Use a PNG, JPEG or text PDF up to 6 MB. Verify that usage represents one month before applying it.</p>
-      <label className="block text-sm font-semibold">Select a bill
+      <p className="text-sm">Bills are processed in this browser and never uploaded. Use a PNG, JPEG or text PDF up to 6 MB. For scanned PDFs, save a page as an image or enter the values manually. Check that usage represents one month before applying it.</p>
+      <label className="sol-bill-drop block text-sm font-semibold">Select a bill
         <input className="mt-1 block w-full text-sm" type="file" accept="image/png,image/jpeg,application/pdf" disabled={busy}
           onChange={event => {
             const file = event.currentTarget.files?.[0];
@@ -41,7 +41,7 @@ export function BillReviewPanel({ onConfirm }: { onConfirm: (inputs: BillInputs)
             if (file) void extract(file);
           }} />
       </label>
-      <button type="button" disabled={busy} className="text-sm font-semibold underline" onClick={() => {
+      <button type="button" disabled={busy} className="sol-text-button" onClick={() => {
         setReview(extractBill(''));
         setConfirmed(false);
         setError('');
@@ -52,7 +52,7 @@ export function BillReviewPanel({ onConfirm }: { onConfirm: (inputs: BillInputs)
         <div className="grid gap-3 sm:grid-cols-2">
           {billFields.map(field => <label key={field} className="grid gap-1 text-sm font-semibold">
             {labels[field]}
-            <input className="rounded border border-[#CBD2CA] bg-white px-2 py-1" maxLength={60} value={review[field].value}
+            <input className="sol-field" maxLength={60} value={review[field].value}
               onChange={event => {
                 const value = event.target.value;
                 setReview(previous => previous && { ...previous, [field]: { value, source: 'manual' } });
@@ -63,7 +63,7 @@ export function BillReviewPanel({ onConfirm }: { onConfirm: (inputs: BillInputs)
           </label>)}
         </div>
         <p className="text-xs">Provider and period are for review only. Solaris applies only the confirmed numbers. Blank optional fields leave the current calculator assumptions in place.</p>
-        <button type="button" className="rounded bg-[#0F2D24] px-3 py-2 text-sm font-semibold text-white"
+        <button type="button" className="sol-button sol-button-primary"
           onClick={() => {
             try {
               onConfirm(confirmBill(review));
