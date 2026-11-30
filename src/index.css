@@ -352,3 +352,36 @@
 .sol-allocation-meter { display: block; width: 100%; min-width: 5rem; height: .42rem; margin-block: .15rem; }
 .sol-allocation-meter::-webkit-meter-bar { background: var(--sol-tint); border: 0; }
 .sol-allocation-meter::-webkit-meter-optimum-value { background: #387052; }
+
+/* Guided assessments and operations */
+.sol-guide { max-width: 72rem; }
+.sol-guide-progress { background: var(--sol-paper); border: 1px solid var(--sol-line); border-radius: var(--sol-radius); padding: .75rem; }
+.sol-guide-progress ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.sol-guide-progress li { min-width: 0; min-height: 44px; display: flex; align-items: center; gap: .38rem; padding: .4rem; font-size: .77rem; color: var(--sol-muted); border-radius: .5rem; }
+.sol-guide-progress li > span:first-child { display: grid; place-items: center; flex: none; min-width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--sol-tint); color: var(--sol-green); font-weight: 700; }
+.sol-guide-progress li[aria-current="step"] { background: var(--sol-green); color: white; font-weight: 700; }
+.sol-guide-progress li[aria-current="step"] > span:first-child { background: var(--sol-gold); }
+.sol-step-heading { scroll-margin-top: 5.5rem; }
+.sol-guide-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .55rem; }
+.sol-guide-actions button:last-child { margin-inline-start: auto; }
+.sol-guide-actions [aria-disabled="true"] { opacity: .62; cursor: not-allowed; }
+.sol-field[aria-invalid="true"] { border-color: var(--sol-error); }
+.sol-metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .7rem; }
+.sol-metric { min-width: 0; min-height: 5rem; display: grid; align-content: center; text-align: left; gap: .2rem; padding: .65rem; border: 1px solid var(--sol-line); border-radius: .65rem; background: var(--sol-paper); color: var(--sol-green); }
+.sol-metric:hover { background: var(--sol-tint); }
+.sol-metric strong { font: 800 1.52rem/1.1 var(--font-headline); }
+.sol-metric span { color: var(--sol-muted); font-size: .82rem; }
+.sol-timeline { display: grid; gap: .55rem; }
+.sol-timeline li { padding-left: .85rem; border-left: 2px solid var(--sol-line); }
+.sol-timeline li[aria-current="step"] { border-color: #916522; }
+.sol-timeline time { color: var(--sol-muted); font-size: .78rem; }
+.sol-table-scroll table thead { background: var(--sol-tint); color: var(--sol-ink); }
+@media (max-width: 390px) {
+  .sol-guide-progress ol { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (min-width: 768px) {
+  .sol-guide-progress ol { grid-template-columns: repeat(6, minmax(0,1fr)); }
+  .sol-metric-grid { grid-template-columns: repeat(4, minmax(0,1fr)); }
+}
+.sol-work-dialog { position: fixed; inset: 0; margin: auto; width: min(100% - 1.5rem, 30rem); max-height: 88svh; overflow: auto; border: 0; border-radius: var(--sol-radius); background: var(--sol-paper); color: var(--sol-ink); box-shadow: var(--sol-shadow); }
+.sol-work-dialog::backdrop { background: rgb(17 34 25 / .55); }
