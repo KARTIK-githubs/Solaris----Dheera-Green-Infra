@@ -4,7 +4,9 @@
 
 # SOLARIS — Together We Shine Brighter
 
-An intelligent, regulation-aware solar adoption, community solar planning, affordability optimisation, and transparent credit allocation platform designed for India, starting with Delhi (BSES Rajdhani Power Limited, BSES Yamuna Power Limited, Tata Power DDL).
+A rooftop and community solar planning application developed through the Dheera Green Infra collaboration in Delhi. It provides estimated system sizing and cash flow, optional NASA POWER solar resource data, browser-local bill OCR, and account-scoped enquiries, quotations, installations and maintenance.
+
+Estimates depend on the inputs and assumptions shown in the app. The project is in protected deployment. Production database connectivity, account email verification, password recovery and private file storage remain open. See the [release runbook](docs/phase-6.md) for verification and release status.
 
 **Primary SDG Alignment:**
 
@@ -41,8 +43,8 @@ An intelligent, regulation-aware solar adoption, community solar planning, affor
 | -------------------- | ------------------------------------------------------------------------------------------------- | ------------ |
 | `/`                  | Public Landing Page                                                                               | **Complete** |
 | `/login`             | Email/password login                                                                              | **Complete** |
-| `/signup`            | Account creation → onboarding                                                                     | **Complete** |
-| `/onboarding`        | 5-step profile wizard (DISCOM, CA, bill, housing, terrace, solar goal)                            | **Complete** |
+| `/signup`            | Account creation and onboarding                                                                   | Local and protected Preview |
+| `/onboarding`        | Browser-local electricity and site preferences                                                    | **Complete** |
 | `/dashboard`         | Main cockpit (KPIs, generation chart, consent banner, activity feed)                              | **Complete** |
 | `/assessment`        | Solar feasibility calculator (sizing, subsidy, payback, 3-model matrix)                           | **Complete** |
 | `/regulations`       | Regulatory checker (Residential/MSME tabs, VNM/CAPEX/GNM/P2P)                                     | **Complete** |
@@ -110,12 +112,8 @@ npm run dev
 # Type-check / lint TypeScript
 npm run lint
 
-# Run deterministic solar calculation & optimiser tests (12/12)
-npm test
-
-# Run backend API verification tests
-npm run test:backend
-npm run test:api
+# Start a disposable local MongoDB instance, then exercise calculations and API workflows
+npm run test:all
 
 # Production build
 npm run build
@@ -128,11 +126,7 @@ npm run preview
 
 ## Deployment (Vercel)
 
-```bash
-npm i -g vercel
-vercel login
-vercel
-```
+The primary project tracks `main` for Production. Test release changes on a protected Preview with a dedicated database and credentials. Keep Vercel Authentication enabled for all deployments and follow the [release runbook](docs/phase-6.md).
 
 - **Build Command:** `npm run build`
 - **Output Directory:** `dist`
@@ -176,6 +170,8 @@ src/
 ### Authentication and data access
 
 See [Phase 1 setup and permissions](docs/phase-1.md) for session behavior, endpoint permissions, staff provisioning, legacy records and isolated database testing.
+
+The revamp added [account isolation](docs/phase-1.md), [deterministic solar and finance scenarios](docs/phase-2.md), [local bill review and advisory](docs/phase-3.md), [staff and customer operations](docs/phase-4.md), [the guided interface](docs/phase-5.md) and [release safeguards](docs/phase-6.md).
 
 ### Optimiser (Deterministic Linear Program)
 

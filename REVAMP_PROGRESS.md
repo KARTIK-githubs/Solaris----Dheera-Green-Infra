@@ -131,3 +131,12 @@ Local verification passed with 62 tests, TypeScript and the production build. Ch
 ### Phase 5 merged
 
 PR #5 merged into `main` as `1bd42ef5c641a2a9c6a03b1731b481989b9f1a38` from approved head `0511840`. [Main CI passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46370326478), including tests, TypeScript and the production build. The three optional Vercel checks failed and hosted Preview verification remains outstanding. Production access settings were left unchanged.
+
+
+## Phase 6 · Release readiness
+
+On `revamp/solaris-production`, a single protected fictional login on primary Vercel Production `a49fcfe` returned 503. Its runtime log still showed `connection_failed`. The underlying cause is unresolved. Vercel Authentication remained enabled for All Deployments. Separate Production and Phase 1 branch-scoped Preview secret entries were visible. No credentials, production settings or deployment protection were changed.
+
+The release branch adds correlated, sanitized database diagnostics, an active readiness probe, Vercel database scope checks and a server-side production signup gate. Onboarding no longer simulates utility verification, and the document demonstration labels samples and removes simulated downloads. The [Phase 6 release runbook](docs/phase-6.md) records verification, configuration dependencies, rollback and recovery guidance. Production connectivity, isolated Phase 6 hosted Preview, hosted OCR, live Groq, private storage, account verification and password recovery remain open. Keep production access restricted.
+
+The local release milestone passed 65 automated tests on disposable MongoDB, TypeScript, the production build and the npm audit. Chromium passed the three-role scenario, four viewport widths, focused onboarding and document dialogs, and fictional PNG, JPEG and text-PDF OCR with no write requests during extraction. The release branch removes the type-only dependency that introduced the npm advisories. Remote CI and hosted Phase 6 verification are pending publication. To continue, publish the release commit to this branch, open one draft PR and bind an isolated Preview URI privately before running hosted checks.

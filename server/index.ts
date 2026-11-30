@@ -1,8 +1,9 @@
 import 'dotenv/config';
+import { randomUUID } from 'node:crypto';
 import express, { type ErrorRequestHandler } from 'express';
 import { requireSession, requireRole, limitAccountOperation } from './auth/access.js';
 import { authRouter } from './auth/routes.js';
-import { databaseUnavailable, isDatabaseUnavailable, isDbConnected } from './config/db.js';
+import { checkDbReadiness, databaseUnavailable, isDatabaseUnavailable, isDbConnected, logDatabaseFailure } from './config/db.js';
 import { assessmentRouter } from './routes/assessmentRoutes.js';
 import { communityRouter } from './routes/communityRoutes.js';
 import { optimiserRouter } from './routes/optimiserRoutes.js';
@@ -30,11 +31,13 @@ function trustedOrigins() {
 }
 
 app.use('/api', (req, res, next) => {
+  res.locals.requestId = randomUUID();
   res.set({
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
-    'X-Frame-Options': 'DENY'
+    'X-Frame-Options': 'DENY',
+    'X-Request-ID': res.locals.requestId
   });
   res.vary('Origin');
 
@@ -48,7 +51,8 @@ app.use('/api', (req, res, next) => {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Solaris-Request, X-Solaris-Account'
+      'Access-Control-Allow-Headers': 'Content-Type, X-Solaris-Request, X-Solaris-Account',
+      'Access-Control-Expose-Headers': 'X-Request-ID'
     });
   }
   if (req.method === 'OPTIONS') {
@@ -65,6 +69,10 @@ app.use('/api', (req, res, next) => {
 app.use(express.json({ limit: '32kb' }));
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', database: { status: isDbConnected() ? 'connected' : 'disconnected' } });
+});
+app.get('/api/ready', async (_req, res) => {
+  if (!(await checkDbReadiness(res.locals.requestId))) return databaseUnavailable(res);
+  res.json({ status: 'ready' });
 });
 
 const lookupSolarResource = createSolarResourceLookup();
@@ -110,10 +118,11 @@ export const handleApiError: ErrorRequestHandler = (error: unknown, _req, res, n
     return;
   }
   if (isDatabaseUnavailable(error)) {
+    logDatabaseFailure(error, res.locals.requestId);
     databaseUnavailable(res);
     return;
   }
-  console.error('[Solaris API] Request processing failed.');
+  console.error(JSON.stringify({ event: 'api_request_failed', requestId: res.locals.requestId }));
   res.status(500).json({ success: false, error: 'Internal server error.' });
 };
 

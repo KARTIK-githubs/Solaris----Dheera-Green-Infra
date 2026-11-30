@@ -6,7 +6,7 @@ import type { Server } from 'node:http';
 import mongoose from 'mongoose';
 import { app } from '../index';
 import { Account, RateWindow, Session } from '../auth/models';
-import { connectDB, disconnectDB } from '../config/db';
+import { connectDB, connectionFailure, disconnectDB } from '../config/db';
 import { Assessment } from '../models/Assessment';
 import { AuditLog } from '../models/AuditLog';
 import { ServiceRequest } from '../models/ServiceRequest';
@@ -335,6 +335,65 @@ describe('Phase 1 API', () => {
       process.env.MONGODB_URI = previousURI;
       await connectDB(testURI);
     }
+  });
+});
+
+describe('Phase 6 release gates', () => {
+  test('correlates readiness responses without returning infrastructure details', async () => {
+    const ready = await api('/ready', { headers: { 'X-Request-ID': 'untrusted' } });
+    assert.equal(ready.code, 200);
+    assert.deepEqual(ready.body, { status: 'ready' });
+    assert.match(ready.headers.get('X-Request-ID') ?? '', /^[a-f0-9-]{36}$/);
+    assert.notEqual(ready.headers.get('X-Request-ID'), (await api('/ready')).headers.get('X-Request-ID'));
+  });
+
+  test('classifies wrapped MongoDB errors without using arbitrary log text', () => {
+    const tls = Object.assign(new Error('Fictional TLS details'), { code: 'SELF_SIGNED_CERT_IN_CHAIN' });
+    const dns = Object.assign(new Error('Fictional DNS details'), { code: 'ENODATA', syscall: 'querySrv' });
+    const auth = new mongoose.mongo.MongoServerError({ code: 18, message: 'Fictional authentication details' });
+    const wrapper = new mongoose.Error.MongooseServerSelectionError('Fictional selection details');
+    const topology = (errors: Error[]) => Object.assign(wrapper, {
+      reason: { servers: new Map(errors.map((error, index) => [index, { error }])) }
+    });
+    assert.equal(connectionFailure(topology([new Error('Unclassified'), tls])), 'tls_failed');
+    assert.equal(connectionFailure(topology([tls, dns])), 'mixed_connection_failure');
+    assert.equal(connectionFailure(topology([auth])), 'authentication_failed');
+    assert.equal(connectionFailure(dns), 'dns_srv_missing');
+    assert.equal(connectionFailure(new mongoose.mongo.MongoNetworkTimeoutError('Fictional timeout')), 'network_timeout');
+    assert.equal(connectionFailure(new Error('Unclassified secret marker')), 'connection_failed');
+  });
+
+  test('blocks production registration and refuses a preview URI before connecting', async context => {
+    await disconnectDB();
+    const previousURI = process.env.MONGODB_URI;
+    const previousEnvironment = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = 'production';
+    process.env.MONGODB_URI = `mongodb://127.0.0.1:${port}/${dbName}_preview`;
+    const warnings = context.mock.method(console, 'warn', () => {});
+    try {
+      const registration = await api('/auth/register', { method: 'POST', body: {
+        email: 'release-gate@example.test', name: 'Fictional Account', password
+      } });
+      assert.equal(registration.code, 403);
+      assert.equal(registration.headers.get('set-cookie'), null);
+      const readiness = await api('/ready');
+      assert.equal(readiness.code, 503);
+      assert.deepEqual(readiness.body, { success: false, error: 'Database is temporarily unavailable.' });
+      assert.equal(warnings.mock.callCount(), 1);
+      assert.deepEqual(JSON.parse(warnings.mock.calls[0].arguments[0] as string), {
+        event: 'database_unavailable',
+        category: 'production_database_required',
+        environment: 'production',
+        requestId: readiness.headers.get('X-Request-ID')
+      });
+      assert.equal(mongoose.connection.readyState, 0);
+    } finally {
+      if (previousEnvironment === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = previousEnvironment;
+      process.env.MONGODB_URI = previousURI;
+      await connectDB(testURI);
+    }
+    assert.equal(await Account.exists({ email: 'release-gate@example.test' }), null);
   });
 });
 

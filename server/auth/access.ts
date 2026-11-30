@@ -59,7 +59,7 @@ export const requireSession: RequestHandler = async (req, res, next) => {
     res.status(401).json({ success: false, error: 'Sign in to continue.' });
     return;
   }
-  if (!(await ensureDbConnected())) {
+  if (!(await ensureDbConnected(res.locals.requestId))) {
     databaseUnavailable(res);
     return;
   }
