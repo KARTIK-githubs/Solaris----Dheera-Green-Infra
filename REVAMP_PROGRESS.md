@@ -126,3 +126,8 @@ PR #4 merged into main as `554d65f06955d89f2f71ff15c82c8cd73cfd565d`. [Main CI p
 PR #5 on `revamp/solaris-ui` completes the visual system, public and authentication experience, six-step assessment, role-scoped summaries, quotation comparison, installation and support presentation, notifications, community planning and audit views. The existing calculation, persistence and permission models remain in place. See [Phase 5 interface and verification](docs/phase-5.md).
 
 Local verification passed with 62 tests, TypeScript and the production build. Chromium passed guided assessment, four viewport widths, keyboard and contrast checks, and the customer, employee and administrator quotation-to-service workflow. The initial JavaScript chunk measured about 294 kB uncompressed, with OCR still loaded on demand. Hosted Preview and a full assistive-technology audit remain outstanding. No production environment or database changes were made.
+
+
+### Phase 5 merged
+
+PR #5 merged into `main` as `1bd42ef5c641a2a9c6a03b1731b481989b9f1a38` from approved head `0511840`. [Main CI passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46370326478), including tests, TypeScript and the production build. The three optional Vercel checks failed and hosted Preview verification remains outstanding. Production access settings were left unchanged.
