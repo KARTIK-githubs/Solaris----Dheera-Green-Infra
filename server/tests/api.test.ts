@@ -363,6 +363,74 @@ describe('Phase 6 release gates', () => {
     assert.equal(connectionFailure(new Error('Unclassified secret marker')), 'connection_failed');
   });
 
+  test('logs only allowlisted Preview details at parse, connect and ping failures', async context => {
+    await disconnectDB();
+    const previousURI = process.env.MONGODB_URI;
+    const previousEnvironment = process.env.VERCEL_ENV;
+    const previewURI = testURI + '_preview';
+    const privateMarker = 'mongodb://fictional-user:fictional-password@internal.example.test:27017/private';
+    process.env.VERCEL_ENV = 'preview';
+    const warnings = context.mock.method(console, 'warn', () => {});
+
+    async function expectFailure(stage: string, category: string, errors: unknown[]) {
+      const response = await api('/ready');
+      assert.equal(response.code, 503);
+      assert.deepEqual(response.body, { success: false, error: 'Database is temporarily unavailable.' });
+      const line = warnings.mock.calls.at(-1)?.arguments[0] as string;
+      assert.deepEqual(JSON.parse(line), {
+        event: 'database_unavailable', category, environment: 'preview',
+        requestId: response.headers.get('X-Request-ID'), stage, errors
+      });
+      assert.doesNotMatch(line, /fictional-user|fictional-password|internal\.example\.test|192\.0\.2\.27|customer@example\.test/);
+    }
+
+    try {
+      process.env.MONGODB_URI = 'invalid-scheme://' + privateMarker;
+      await expectFailure('parse', 'connection_failed', [{ name: 'MongoParseError' }]);
+
+      process.env.MONGODB_URI = previewURI;
+      const masked = Object.assign(new Error(privateMarker), {
+        name: privateMarker, code: privateMarker, syscall: privateMarker, address: '192.0.2.27'
+      });
+      const nested = Object.assign(new Error('customer@example.test'), { code: 'ENETUNREACH', syscall: 'connect' });
+      const error = Object.assign(new TypeError(privateMarker, {
+        cause: new AggregateError([masked, nested], privateMarker)
+      }), {
+        reason: { servers: new Map([['internal.example.test', {
+          error: Object.assign(new Error(privateMarker), { code: 'ENODATA', syscall: 'querySrv' })
+        }]]) }
+      });
+      const connect = context.mock.method(mongoose, 'connect', async () => { throw error; });
+      try {
+        await expectFailure('connect', 'connection_failed', [
+          { name: 'TypeError' }, { name: 'AggregateError' },
+          { name: 'Error', code: 'ENETUNREACH', syscall: 'connect' },
+          { name: 'Error', code: 'ENODATA', syscall: 'querySrv' }
+        ]);
+      } finally {
+        connect.mock.restore();
+      }
+
+      await connectDB();
+      assert(mongoose.connection.db);
+      const command = context.mock.method(mongoose.connection.db, 'command', async () => {
+        throw new mongoose.mongo.MongoServerError({ code: 13, message: privateMarker });
+      });
+      try {
+        await expectFailure('ping', 'database_permission_denied', [{ name: 'MongoServerError', code: 13 }]);
+      } finally {
+        command.mock.restore();
+      }
+      assert.equal(warnings.mock.callCount(), 3);
+    } finally {
+      if (previousEnvironment === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = previousEnvironment;
+      process.env.MONGODB_URI = previousURI;
+      await disconnectDB();
+      await connectDB(testURI);
+    }
+  });
+
   test('blocks production registration and refuses a preview URI before connecting', async context => {
     await disconnectDB();
     const previousURI = process.env.MONGODB_URI;
