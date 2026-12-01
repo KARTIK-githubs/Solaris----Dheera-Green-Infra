@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { databaseUnavailable, ensureDbConnected } from '../config/db.js';
+import { releaseCapabilities } from '../config/release.js';
 import {
   accountChanged, actor, clearSessionCookie, publicAccount,
   rateAllowed, requireSession, sessionId, startSession
@@ -11,6 +12,10 @@ export const authRouter = Router();
 
 function credentials(register: boolean): RequestHandler {
   return async (req, res, next) => {
+    if (register && !releaseCapabilities().registration) {
+      res.status(403).json({ success: false, error: 'Account registration is currently unavailable.' });
+      return;
+    }
     const body = req.body ?? {};
     const { email, name, password } = body;
     const allowed = register ? ['name', 'email', 'password'] : ['email', 'password'];
@@ -25,16 +30,16 @@ function credentials(register: boolean): RequestHandler {
       return;
     }
 
-    if (!(await ensureDbConnected())) {
+    if (!(await ensureDbConnected(res.locals.requestId))) {
       databaseUnavailable(res);
       return;
     }
 
     try {
       const normalized = email.trim().toLowerCase();
-      const scope = register ? 'register' : 'login';
-      if (!(await rateAllowed(res, scope, 'all', register ? 40 : 180, 60_000))) return;
-      if (!(await rateAllowed(res, scope, normalized, register ? 5 : 10, 15 * 60_000))) return;
+      const operation = register ? 'register' : 'login';
+      if (!(await rateAllowed(res, operation, 'all', register ? 40 : 180, 60_000))) return;
+      if (!(await rateAllowed(res, operation, normalized, register ? 5 : 10, 15 * 60_000))) return;
 
       if (register) await Account.init();
       const existing = await Account.findOne({ email: normalized }).select('+passwordHash');
@@ -69,7 +74,7 @@ authRouter.get('/session', requireSession, (_req, res) => {
 });
 authRouter.post('/logout', async (req, res, next) => {
   const id = sessionId(req);
-  if (id && !(await ensureDbConnected())) {
+  if (id && !(await ensureDbConnected(res.locals.requestId))) {
     databaseUnavailable(res);
     return;
   }

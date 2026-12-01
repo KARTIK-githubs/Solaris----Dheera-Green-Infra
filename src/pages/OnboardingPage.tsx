@@ -5,23 +5,11 @@ export const OnboardingPage: React.FC = () => {
   const { currentUser, updateCurrentUser, navigateTo, addAuditLog } = useApp();
 
   const [discom, setDiscom] = useState<'BRPL' | 'BYPL' | 'TPDDL'>(currentUser.discom || 'BRPL');
-  const [caNumber, setCaNumber] = useState(currentUser.consumerNumber || '102948192');
-  const [isVerified, setIsVerified] = useState(true);
-  const [isVerifying, setIsVerifying] = useState(false);
   const [monthlyBill, setMonthlyBill] = useState(currentUser.monthlyBillInr || 6850);
   const [housingType, setHousingType] = useState<'Apartment' | 'Independent' | 'MSME'>(currentUser.housingType || 'Apartment');
   const [terraceAccess, setTerraceAccess] = useState<'Shared' | 'Private'>(currentUser.terraceAccess || 'Shared');
   const [solarGoal, setSolarGoal] = useState<'vnm' | 'capex' | 'resco'>(currentUser.primaryGoal || 'vnm');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleVerifyCA = () => {
-    setIsVerifying(true);
-    setTimeout(() => {
-      setIsVerifying(false);
-      setIsVerified(true);
-      addAuditLog('DISCOM CA Validated', `CA #${caNumber} verified on ${discom} Delhi grid ledger.`, 'regulatory');
-    }, 600);
-  };
 
   const handleContinue = () => {
     setIsSubmitting(true);
@@ -29,7 +17,6 @@ export const OnboardingPage: React.FC = () => {
     const estKwh = Math.round(monthlyBill / 9.2);
     updateCurrentUser({
       discom,
-      consumerNumber: caNumber,
       monthlyBillInr: monthlyBill,
       monthlyConsumptionKwh: estKwh,
       housingType,
@@ -38,11 +25,11 @@ export const OnboardingPage: React.FC = () => {
       onboardingCompleted: true,
       needsOnboarding: false
     });
-    addAuditLog('Onboarding Completed', `Profile configured for CA #${caNumber} with ₹${monthlyBill}/mo bill.`, 'system');
+    addAuditLog('Onboarding Completed', 'Solar planning preferences saved.', 'system');
 
     setTimeout(() => {
       setIsSubmitting(false);
-      navigateTo('/dashboard');
+      navigateTo('/assessment');
     }, 400);
   };
 
@@ -95,16 +82,7 @@ export const OnboardingPage: React.FC = () => {
           </button>
         </div>
 
-        {/* Stepper Tracker */}
-        <div className="bg-white p-3 rounded-xl shadow-sm border border-[#e2f0f9] flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#101d24]">Step 2 of 5 · Location &amp; Profile</span>
-            <span className="text-xs font-bold text-[#006b57]">40% Completed</span>
-          </div>
-          <div className="w-full h-2 rounded-full bg-[#e2f0f9] overflow-hidden">
-            <div className="h-full bg-[#006b57] rounded-full transition-all duration-500" style={{ width: '40%' }}></div>
-          </div>
-        </div>
+
       </div>
 
       <div className="flex flex-col gap-4">
@@ -117,7 +95,7 @@ export const OnboardingPage: React.FC = () => {
             </div>
             <h1 className="font-headline text-lg sm:text-xl font-bold">Welcome to Solaris</h1>
             <p className="text-xs text-[#7ca89d] leading-relaxed">
-              Let's configure your solar transition profile using your real power DISCOM ledger to unlock accurate generation credits.
+              Set your electricity and rooftop preferences for the solar assessment.
             </p>
           </div>
           <div className="absolute -right-6 -bottom-6 w-32 h-32 rounded-full bg-[#006b57]/20 blur-xl pointer-events-none"></div>
@@ -141,7 +119,7 @@ export const OnboardingPage: React.FC = () => {
           <div className="flex items-center justify-between pb-1">
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[#006b57] text-[20px]">electrical_services</span>
-              <h2 className="font-headline text-sm font-semibold text-[#101d24]">Provider &amp; DISCOM Connection</h2>
+              <h2 className="font-headline text-sm font-semibold text-[#101d24]">Electricity Provider</h2>
             </div>
             <span className="px-2 py-0.5 rounded-full bg-[#ffdea7] text-[#271900] text-[10px] font-bold uppercase tracking-wide">
               Delhi NCR
@@ -185,63 +163,9 @@ export const OnboardingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* CA Input & Verification */}
-          <div className="flex flex-col gap-1.5 pt-1">
-            <label className="text-xs font-medium text-[#404846]" htmlFor="ca-input">
-              Consumer Account (CA) Number
-            </label>
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <input
-                  id="ca-input"
-                  type="text"
-                  value={caNumber}
-                  onChange={(e) => {
-                    setCaNumber(e.target.value);
-                    setIsVerified(false);
-                  }}
-                  placeholder="10-digit CA Number"
-                  className="w-full h-11 px-3.5 bg-[#e8f6ff] rounded-lg font-mono text-sm text-[#101d24] font-semibold border border-[#d6e5ee] focus:outline-none focus:border-[#006b57]"
-                />
-                {isVerified && (
-                  <span className="absolute right-3 top-2.5 material-symbols-outlined text-[#006b57] text-[20px]">
-                    verified
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={handleVerifyCA}
-                disabled={isVerifying}
-                className={`h-11 px-4 rounded-lg font-headline text-xs font-semibold tracking-wide flex items-center gap-1 active:scale-95 shrink-0 transition-colors focus:outline-none focus:ring-2 focus:ring-[#9af4d8]/60 focus:ring-offset-2 ${
-                  isVerified 
-                    ? 'bg-[#103d35] text-white' 
-                    : 'bg-[#006b57] text-white hover:bg-[#002620]'
-                }`}
-              >
-                {isVerifying ? (
-                  <span className="material-symbols-outlined animate-spin text-[16px]">sync</span>
-                ) : isVerified ? (
-                  <>
-                    <span>Verified</span>
-                    <span className="material-symbols-outlined text-[16px]">check</span>
-                  </>
-                ) : (
-                  <span>Verify CA</span>
-                )}
-              </button>
-            </div>
-
-            {isVerified && (
-              <div className="mt-1 p-2.5 rounded-lg bg-[#e8f6ff] flex items-center gap-2 border border-[#d6e5ee]">
-                <span className="material-symbols-outlined text-[#006b57] text-[18px]">task_alt</span>
-                <div className="flex-1 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#101d24]">Verified LT-1 Domestic Consumer</span>
-                  <span className="text-[#006b57] font-bold">Sanctioned: 5.0 kW</span>
-                </div>
-              </div>
-            )}
-          </div>
+          <p className="text-xs text-[#404846]">
+            Choose the provider shown on your bill. Solaris uses this choice for planning assumptions.
+          </p>
         </div>
 
         {/* Monthly Consumption Profile */}
@@ -472,7 +396,7 @@ export const OnboardingPage: React.FC = () => {
                     )}
                   </div>
                   <p className="text-xs text-[#404846] mt-1 leading-snug">
-                    100% individual rooftop ownership via PM Surya Ghar: Muft Bijli Yojana capital subsidies up to ₹78,000.
+                    Own the rooftop system and model the upfront investment. Subsidy amounts depend on eligibility.
                   </p>
                 </div>
               </div>
@@ -504,7 +428,7 @@ export const OnboardingPage: React.FC = () => {
                     )}
                   </div>
                   <p className="text-xs text-[#404846] mt-1 leading-snug">
-                    Third-party developer sets up plant at no cost. You purchase solar power at 30% below grid tariff.
+                    A third-party developer owns the system. Tariff and upfront cost depend on the proposed agreement.
                   </p>
                 </div>
               </div>
@@ -524,7 +448,7 @@ export const OnboardingPage: React.FC = () => {
               {isSubmitting ? (
                 <>
                   <span className="material-symbols-outlined animate-spin text-[18px]">sync</span>
-                  <span>Running GIS Solar Yield Analysis...</span>
+                  <span>Saving preferences…</span>
                 </>
               ) : (
                 <>
@@ -538,7 +462,7 @@ export const OnboardingPage: React.FC = () => {
           <div className="px-2 flex items-start gap-2 text-[#404846]">
             <span className="material-symbols-outlined text-[16px] text-[#006b57] shrink-0 mt-0.5">lock</span>
             <p className="text-[11px] leading-tight">
-              Your electricity connection data is encrypted and used strictly for solar planning simulations in compliance with DERC Virtual Net Metering (VNM) regulations.
+              Planning preferences entered here are stored in this browser. The assessment shows which figures are estimates.
             </p>
           </div>
         </div>

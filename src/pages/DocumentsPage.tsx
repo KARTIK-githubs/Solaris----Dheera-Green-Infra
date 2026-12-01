@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { WorkspaceDialog } from '../components/common/WorkspaceDialog';
 
 interface DocumentItem {
   id: string;
@@ -14,7 +14,6 @@ interface DocumentItem {
 }
 
 export const DocumentsPage: React.FC = () => {
-  const { currentUser } = useApp();
   const [selectedDoc, setSelectedDoc] = useState<DocumentItem | null>(null);
 
   const documents: DocumentItem[] = [
@@ -66,7 +65,7 @@ export const DocumentsPage: React.FC = () => {
       title: 'BRPL Net-Metering Sanction & Safety Clearance',
       category: 'Regulatory',
       issuer: 'BSES Rajdhani Power Limited (BRPL)',
-      referenceNumber: `BRPL/VNM/2026/0418-CA${currentUser.consumerNumber}`,
+      referenceNumber: 'SAMPLE/VNM/0418',
       issueDate: '08 Jan 2026',
       fileSize: '2.4 MB PDF',
       summary: 'Statutory approval letter under DERC Virtual Net Metering Guidelines 2024 authorizing 6.8 kWp bi-directional grid interconnection on CA #102938475 at 415V three-phase nominal.'
@@ -111,13 +110,13 @@ export const DocumentsPage: React.FC = () => {
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#9af4d8]/60 text-[#00725d] text-[11px] font-semibold mb-1">
             <span className="material-symbols-outlined text-[14px]">folder_special</span>
-            <span>Digital Document Vault · 8 Verified Records</span>
+            <span>Sample documents</span>
           </div>
           <h1 className="font-headline text-2xl sm:text-3xl text-[#002620] tracking-tight font-bold">
             Documents &amp; Warranties
           </h1>
           <p className="text-xs sm:text-sm text-[#404846]">
-            Access your installation dossiers, OEM warranty cards, DISCOM net-metering sanctions, and government subsidy orders.
+            Browse examples of installation documents, warranties and approvals. Private file storage and downloads are unavailable.
           </p>
         </div>
       </div>
@@ -173,16 +172,7 @@ export const DocumentsPage: React.FC = () => {
                 className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#f4faff] hover:bg-[#e2f0f9] text-[#006b57] text-xs font-semibold transition-colors"
               >
                 <span className="material-symbols-outlined text-[16px]">visibility</span>
-                <span>View Document</span>
-              </button>
-              <button
-                onClick={() => {
-                  alert(`Downloading ${doc.title} (${doc.referenceNumber}) for CA #${currentUser.consumerNumber}. Stored securely in your customer vault.`);
-                }}
-                className="inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg bg-white border border-[#c0c8c5]/60 hover:bg-[#f4faff] text-[#002620] text-xs font-semibold transition-colors shadow-sm"
-                title="Download verified copy"
-              >
-                <span className="material-symbols-outlined text-[16px]">download</span>
+                <span>View sample</span>
               </button>
             </div>
           </div>
@@ -191,86 +181,72 @@ export const DocumentsPage: React.FC = () => {
 
       {/* Document Preview Modal */}
       {selectedDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
-          <div 
-            className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-[#cbd2ca] overflow-hidden flex flex-col max-h-[90vh]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="p-4 bg-[#f4faff] border-b border-[#e2f0f9] flex items-center justify-between">
-              <div>
-                <span className="text-[10px] uppercase font-mono font-bold text-[#006b57] tracking-wider block">
-                  {selectedDoc.category} Record · {selectedDoc.referenceNumber}
-                </span>
-                <h3 className="font-headline text-base font-bold text-[#002620] mt-0.5">
-                  {selectedDoc.title}
-                </h3>
-              </div>
-              <button
-                onClick={() => setSelectedDoc(null)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#404846] hover:bg-[#e2f0f9] transition-colors"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
+        <WorkspaceDialog labelledBy="sample-document-title" onDismiss={() => setSelectedDoc(null)}>
+          {/* Modal Header */}
+          <div className="p-4 bg-[#f4faff] border-b border-[#e2f0f9] flex items-center justify-between">
+            <div>
+              <span className="text-[10px] uppercase font-mono font-bold text-[#006b57] tracking-wider block">
+                {selectedDoc.category} Record · {selectedDoc.referenceNumber}
+              </span>
+              <h3 id="sample-document-title" className="font-headline text-base font-bold text-[#002620] mt-0.5">
+                {selectedDoc.title}
+              </h3>
             </div>
+            <button
+              onClick={() => setSelectedDoc(null)}
+              aria-label="Close sample"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#404846] hover:bg-[#e2f0f9] transition-colors"
+            >
+              <span className="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
 
-            {/* Document Content Simulation */}
-            <div className="p-6 overflow-y-auto space-y-4 text-xs bg-[#fbfbf9]">
-              <div className="p-4 rounded-xl bg-white border border-[#e2f0f9] shadow-sm space-y-3 font-mono">
-                <div className="flex justify-between items-center border-b border-[#e2f0f9] pb-3">
-                  <div>
-                    <span className="text-sm font-bold text-[#002620] font-sans block">{selectedDoc.issuer}</span>
-                    <span className="text-[11px] text-[#717976]">Verified Certification &amp; Compliance Authority</span>
-                  </div>
-                  <span className="material-symbols-outlined text-[#006b57] text-[28px]">verified</span>
+          {/* Document Content Simulation */}
+          <div className="p-6 overflow-y-auto space-y-4 text-xs bg-[#fbfbf9]">
+            <div className="p-4 rounded-xl bg-white border border-[#e2f0f9] shadow-sm space-y-3 font-mono">
+              <div className="flex justify-between items-center border-b border-[#e2f0f9] pb-3">
+                <div>
+                  <span className="text-sm font-bold text-[#002620] font-sans block">{selectedDoc.issuer}</span>
+                  <span className="text-[11px] text-[#717976]">Illustrative issuer details</span>
                 </div>
-
-                <div className="space-y-1.5 text-[11px]">
-                  <div><strong>Document Ref:</strong> {selectedDoc.referenceNumber}</div>
-                  <div><strong>Beneficiary / Customer:</strong> {currentUser.name} (CA #{currentUser.consumerNumber})</div>
-                  <div><strong>Installation Address:</strong> Pocket 2, Sector B, Vasant Kunj, New Delhi 110070</div>
-                  <div><strong>Issue Date:</strong> {selectedDoc.issueDate}</div>
-                  {selectedDoc.validUntil && (
-                    <div><strong>Validity Expiration:</strong> {selectedDoc.validUntil}</div>
-                  )}
-                </div>
-
-                <div className="p-3 bg-[#f4faff] rounded-lg border border-[#e2f0f9] text-xs font-sans text-[#404846] leading-relaxed">
-                  <strong>Executive Summary:</strong>
-                  <p className="mt-1">{selectedDoc.summary}</p>
-                </div>
-
-                <div className="pt-2 text-[10px] text-[#717976] flex items-center justify-between border-t border-[#e2f0f9]">
-                  <span>Digital Cryptographic SHA-256 Hash: e7f9...4c21</span>
-                  <span className="text-[#006b57] font-sans font-bold">Tamper-Evident Record Verified</span>
-                </div>
+                <span className="material-symbols-outlined text-[#006b57] text-[28px]">verified</span>
               </div>
-            </div>
 
-            {/* Modal Footer */}
-            <div className="p-4 bg-[#f4faff] border-t border-[#e2f0f9] flex items-center justify-between">
-              <span className="text-xs text-[#717976]">File Format: {selectedDoc.fileSize}</span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setSelectedDoc(null)}
-                  className="px-3.5 py-1.5 rounded-lg border border-[#c0c8c5]/60 hover:bg-white text-xs font-semibold text-[#404846] transition-colors"
-                >
-                  Close
-                </button>
-                <button
-                  onClick={() => {
-                    alert(`Downloading verified copy of ${selectedDoc.title}.`);
-                    setSelectedDoc(null);
-                  }}
-                  className="px-4 py-1.5 rounded-lg bg-[#002620] hover:bg-[#003d34] text-white text-xs font-semibold shadow-sm transition-colors flex items-center gap-1.5"
-                >
-                  <span className="material-symbols-outlined text-[16px]">download</span>
-                  <span>Download PDF</span>
-                </button>
+              <div className="space-y-1.5 text-[11px]">
+                <div><strong>Document Ref:</strong> {selectedDoc.referenceNumber}</div>
+                <div><strong>Beneficiary / Customer:</strong> Example household</div>
+                <div><strong>Installation Address:</strong> Pocket 2, Sector B, Vasant Kunj, New Delhi 110070</div>
+                <div><strong>Issue Date:</strong> {selectedDoc.issueDate}</div>
+                {selectedDoc.validUntil && (
+                  <div><strong>Validity Expiration:</strong> {selectedDoc.validUntil}</div>
+                )}
+              </div>
+
+              <div className="p-3 bg-[#f4faff] rounded-lg border border-[#e2f0f9] text-xs font-sans text-[#404846] leading-relaxed">
+                <strong>Executive Summary:</strong>
+                <p className="mt-1">{selectedDoc.summary}</p>
+              </div>
+
+              <div className="pt-2 text-[10px] text-[#717976] flex items-center justify-between border-t border-[#e2f0f9]">
+                <span>Illustrative document preview</span>
+                <span className="text-[#006b57] font-sans font-bold">Sample</span>
               </div>
             </div>
           </div>
-        </div>
+
+          {/* Modal Footer */}
+          <div className="p-4 bg-[#f4faff] border-t border-[#e2f0f9] flex items-center justify-between">
+            <span className="text-xs text-[#717976]">Example file size: {selectedDoc.fileSize}</span>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setSelectedDoc(null)}
+                className="px-3.5 py-1.5 rounded-lg border border-[#c0c8c5]/60 hover:bg-white text-xs font-semibold text-[#404846] transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </WorkspaceDialog>
       )}
 
     </div>

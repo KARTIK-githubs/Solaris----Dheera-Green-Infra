@@ -6,7 +6,7 @@ import type { Server } from 'node:http';
 import mongoose from 'mongoose';
 import { app } from '../index';
 import { Account, RateWindow, Session } from '../auth/models';
-import { connectDB, disconnectDB } from '../config/db';
+import { connectDB, connectionFailure, disconnectDB } from '../config/db';
 import { Assessment } from '../models/Assessment';
 import { AuditLog } from '../models/AuditLog';
 import { ServiceRequest } from '../models/ServiceRequest';
@@ -335,6 +335,178 @@ describe('Phase 1 API', () => {
       process.env.MONGODB_URI = previousURI;
       await connectDB(testURI);
     }
+  });
+});
+
+describe('Phase 6 release gates', () => {
+  test('correlates readiness responses without returning infrastructure details', async () => {
+    const ready = await api('/ready', { headers: { 'X-Request-ID': 'untrusted' } });
+    assert.equal(ready.code, 200);
+    assert.deepEqual(ready.body, { status: 'ready' });
+    assert.match(ready.headers.get('X-Request-ID') ?? '', /^[a-f0-9-]{36}$/);
+    assert.notEqual(ready.headers.get('X-Request-ID'), (await api('/ready')).headers.get('X-Request-ID'));
+  });
+
+  test('classifies wrapped MongoDB errors without using arbitrary log text', () => {
+    const tls = Object.assign(new Error('Fictional TLS details'), { code: 'SELF_SIGNED_CERT_IN_CHAIN' });
+    const dns = Object.assign(new Error('Fictional DNS details'), { code: 'ENODATA', syscall: 'querySrv' });
+    const auth = new mongoose.mongo.MongoServerError({ code: 18, message: 'Fictional authentication details' });
+    const wrapper = new mongoose.Error.MongooseServerSelectionError('Fictional selection details');
+    const topology = (errors: Error[]) => Object.assign(wrapper, {
+      reason: { servers: new Map(errors.map((error, index) => [index, { error }])) }
+    });
+    assert.equal(connectionFailure(topology([new Error('Unclassified'), tls])), 'tls_failed');
+    assert.equal(connectionFailure(topology([tls, dns])), 'mixed_connection_failure');
+    assert.equal(connectionFailure(topology([auth])), 'authentication_failed');
+    assert.equal(connectionFailure(dns), 'dns_srv_missing');
+    assert.equal(connectionFailure(new mongoose.mongo.MongoNetworkTimeoutError('Fictional timeout')), 'network_timeout');
+    assert.equal(connectionFailure(new Error('Unclassified secret marker')), 'connection_failed');
+  });
+
+  test('logs only allowlisted Preview details at parse, connect and ping failures', async context => {
+    await disconnectDB();
+    const previousURI = process.env.MONGODB_URI;
+    const previousEnvironment = process.env.VERCEL_ENV;
+    const previewURI = testURI + '_preview';
+    const privateMarker = 'mongodb://fictional-user:fictional-password@internal.example.test:27017/private';
+    process.env.VERCEL_ENV = 'preview';
+    const warnings = context.mock.method(console, 'warn', () => {});
+
+    async function expectFailure(stage: string, category: string, errors: unknown[]) {
+      const response = await api('/ready');
+      assert.equal(response.code, 503);
+      assert.deepEqual(response.body, { success: false, error: 'Database is temporarily unavailable.' });
+      const line = warnings.mock.calls.at(-1)?.arguments[0] as string;
+      assert.deepEqual(JSON.parse(line), {
+        event: 'database_unavailable', category, environment: 'preview',
+        requestId: response.headers.get('X-Request-ID'), stage, errors
+      });
+      assert.doesNotMatch(line, /fictional-user|fictional-password|internal\.example\.test|192\.0\.2\.27|customer@example\.test/);
+    }
+
+    try {
+      process.env.MONGODB_URI = 'invalid-scheme://' + privateMarker;
+      await expectFailure('parse', 'connection_failed', [{ name: 'MongoParseError' }]);
+
+      process.env.MONGODB_URI = previewURI;
+      const masked = Object.assign(new Error(privateMarker), {
+        name: privateMarker, code: privateMarker, syscall: privateMarker, address: '192.0.2.27'
+      });
+      const nested = Object.assign(new Error('customer@example.test'), { code: 'ENETUNREACH', syscall: 'connect' });
+      const error = Object.assign(new TypeError(privateMarker, {
+        cause: new AggregateError([masked, nested], privateMarker)
+      }), {
+        reason: { servers: new Map([['internal.example.test', {
+          error: Object.assign(new Error(privateMarker), { code: 'ENODATA', syscall: 'querySrv' })
+        }]]) }
+      });
+      const connect = context.mock.method(mongoose, 'connect', async () => { throw error; });
+      try {
+        await expectFailure('connect', 'connection_failed', [
+          { name: 'TypeError' }, { name: 'AggregateError' },
+          { name: 'Error', code: 'ENETUNREACH', syscall: 'connect' },
+          { name: 'Error', code: 'ENODATA', syscall: 'querySrv' }
+        ]);
+      } finally {
+        connect.mock.restore();
+      }
+
+      await connectDB();
+      assert(mongoose.connection.db);
+      const command = context.mock.method(mongoose.connection.db, 'command', async () => {
+        throw new mongoose.mongo.MongoServerError({ code: 13, message: privateMarker });
+      });
+      try {
+        await expectFailure('ping', 'database_permission_denied', [{ name: 'MongoServerError', code: 13 }]);
+      } finally {
+        command.mock.restore();
+      }
+      assert.equal(warnings.mock.callCount(), 3);
+    } finally {
+      if (previousEnvironment === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = previousEnvironment;
+      process.env.MONGODB_URI = previousURI;
+      await disconnectDB();
+      await connectDB(testURI);
+    }
+  });
+
+  test('leaves public planning APIs available and denies account operations in production portfolio mode', async context => {
+    const previousEnvironment = process.env.VERCEL_ENV;
+    const previousOptIn = process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE;
+    process.env.VERCEL_ENV = 'production';
+    delete process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE;
+    assert(mongoose.connection.db);
+    const ping = context.mock.method(mongoose.connection.db, 'command', async () => {
+      throw new Error('Portfolio mode should never ping the database.');
+    });
+    try {
+      assert.deepEqual((await api('/capabilities')).body, {
+        success: true, data: { workspace: false, registration: false }
+      });
+      assert.deepEqual((await api('/ready')).body, { status: 'ready', database: { status: 'disabled' } });
+      assert.deepEqual((await api('/health')).body, { status: 'ok', database: { status: 'disabled' } });
+      assert.equal((await api('/solar-resource?latitude=invalid&longitude=0')).code, 400);
+      assert.equal(ping.mock.callCount(), 0);
+      for (const [path, method] of [
+        ['/auth/register', 'POST'], ['/auth/login', 'POST'], ['/auth/session', 'GET'], ['/auth/logout', 'POST'],
+        ['/assessments', 'GET'], ['/assessments', 'POST'], ['/workflows/leads', 'GET'],
+        ['/workflows/leads', 'POST'], ['/community', 'GET'], ['/optimiser/solve', 'POST'],
+        ['/support/requests', 'POST'], ['/audit-logs', 'GET'], ['/ai/assistant', 'POST']
+      ]) {
+        const response = await api(path, { method, cookie: customerCookie });
+        assert.equal(response.code, 403, path);
+        assert.equal(response.headers.get('set-cookie'), null);
+      }
+    } finally {
+      if (previousEnvironment === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = previousEnvironment;
+      if (previousOptIn === undefined) delete process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE;
+      else process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE = previousOptIn;
+    }
+    assert.deepEqual((await api('/capabilities')).body, {
+      success: true, data: { workspace: true, registration: true }
+    });
+  });
+
+  test('blocks production registration and refuses a preview URI before connecting when workspaces are enabled', async context => {
+    await disconnectDB();
+    const previousURI = process.env.MONGODB_URI;
+    const previousEnvironment = process.env.VERCEL_ENV;
+    const previousOptIn = process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE;
+    process.env.VERCEL_ENV = 'production';
+    process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE = '1';
+    process.env.MONGODB_URI = `mongodb://127.0.0.1:${port}/${dbName}_preview`;
+    const warnings = context.mock.method(console, 'warn', () => {});
+    try {
+      assert.deepEqual((await api('/capabilities')).body, {
+        success: true, data: { workspace: true, registration: false }
+      });
+      const registration = await api('/auth/register', { method: 'POST', body: {
+        email: 'release-gate@example.test', name: 'Fictional Account', password
+      } });
+      assert.equal(registration.code, 403);
+      assert.equal(registration.headers.get('set-cookie'), null);
+      const readiness = await api('/ready');
+      assert.equal(readiness.code, 503);
+      assert.deepEqual(readiness.body, { success: false, error: 'Database is temporarily unavailable.' });
+      assert.equal(warnings.mock.callCount(), 1);
+      assert.deepEqual(JSON.parse(warnings.mock.calls[0].arguments[0] as string), {
+        event: 'database_unavailable',
+        category: 'production_database_required',
+        environment: 'production',
+        requestId: readiness.headers.get('X-Request-ID')
+      });
+      assert.equal(mongoose.connection.readyState, 0);
+    } finally {
+      if (previousEnvironment === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = previousEnvironment;
+      if (previousOptIn === undefined) delete process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE;
+      else process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE = previousOptIn;
+      process.env.MONGODB_URI = previousURI;
+      await connectDB(testURI);
+    }
+    assert.equal(await Account.exists({ email: 'release-gate@example.test' }), null);
   });
 });
 

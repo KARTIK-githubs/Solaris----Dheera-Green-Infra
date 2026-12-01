@@ -131,3 +131,34 @@ Local verification passed with 62 tests, TypeScript and the production build. Ch
 ### Phase 5 merged
 
 PR #5 merged into `main` as `1bd42ef5c641a2a9c6a03b1731b481989b9f1a38` from approved head `0511840`. [Main CI passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46370326478), including tests, TypeScript and the production build. The three optional Vercel checks failed and hosted Preview verification remains outstanding. Production access settings were left unchanged.
+
+
+## Phase 6 · Release readiness
+
+On `revamp/solaris-production`, a single protected fictional login on primary Vercel Production `a49fcfe` returned 503. Its runtime log still showed `connection_failed`. The underlying cause is unresolved. Vercel Authentication remained enabled for All Deployments. Separate Production and Phase 1 branch-scoped Preview secret entries were visible. No credentials, production settings or deployment protection were changed.
+
+The release branch adds correlated, sanitized database diagnostics, an active readiness probe, Vercel database scope checks and a server-side production signup gate. Onboarding no longer simulates utility verification, and the document demonstration labels samples and removes simulated downloads. The [Phase 6 release runbook](docs/phase-6.md) records verification, configuration dependencies, rollback and recovery guidance. Production connectivity, isolated Phase 6 hosted Preview, hosted OCR, live Groq, private storage, account verification and password recovery remain open. Keep production access restricted.
+
+The local release milestone passed 65 automated tests on disposable MongoDB, TypeScript, the production build and the npm audit. Chromium passed the three-role scenario, four viewport widths, focused onboarding and document dialogs, and fictional PNG, JPEG and text-PDF OCR with no write requests during extraction. The release branch removes the type-only dependency that introduced the npm advisories. [GitHub Actions passed](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46520156289) for `e2e099c` in draft PR #6.
+
+### Preview database diagnostics
+
+After the isolated Preview binding was updated, the user reported that Preview deployment `dpl_HgSP2JhjdAxjYQarUGs3LjkLkB3j` at `e2e099c` was Ready but `/api/ready` returned HTTP 503. The December 1 runtime log identified `connection_failed` in Preview. This supersedes the earlier `missing_uri` observation for the previous deployment. The cause remains unverified.
+
+The diagnostic change adds `parse`, `connect` and `ping` stages to Preview readiness failure logs, with bounded allowlists for error names, codes and syscalls. Production log format and the generic HTTP response remain unchanged. All 66 local tests, TypeScript and the production build passed. New tests demonstrate stage classification and verify that fictional credential markers, addresses and customer data are absent from the logs. Hosted readiness and acceptance remain outstanding. Keep PR #6 in draft and Vercel Authentication enabled.
+
+### Phase 6 release hold · December 2026
+
+The Preview-only diagnostics branch at `c7faffa` passed all 66 automated tests, TypeScript and the production build locally and in [GitHub Actions](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46611728301). Local and CI results are separate from hosted verification.
+
+Protected Preview deployment `WigNGrPnUVwTRMa371uAAxBiut1m` at `c7faffa` returned HTTP 503 from `/api/ready` with `stage: parse`, `name: MongoParseError` and `category: connection_failed`. This records that deployment's URI parsing failure. Readiness after the later binding update remains unverified. The separately observed Production database failure remains unresolved. Hosted acceptance has not passed.
+
+Database and Vercel troubleshooting are paused. Keep [PR #6](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/pull/6) in draft and retain Vercel Authentication for All Deployments. Public launch requires verified production persistence and hosted critical workflows, email verification and recovery for public onboarding, defined data retention, an isolated backup restoration rehearsal and owner approval. Live Groq and private file storage remain optional while their fallback and metadata-only workflows are in use. Documentation, accessibility checks and database-independent regression tests can continue during the hold. See the [release gates](docs/phase-6.md#release-gates).
+
+### v1.0 portfolio release candidate · December 2026
+
+A single check of the protected Preview at `3476a2a` returned `{"status":"ready"}` on December 1. No database or platform correction was needed. This supersedes the earlier Preview readiness blocker for that deployment. Production persistence remains unverified.
+
+The proposed v1.0 Production default is portfolio mode. Enabled features are the rooftop and finance calculators, fictional community allocation, NASA POWER with manual fallback, browser-local OCR and rule-based explanations. Headless Chromium verified the built mode with a deliberately invalid database URI, covering the guided scenario, calculator and simulator at four viewport widths, focus, OCR and edits, NASA fixtures and fallback, and direct workspace-route denial. It observed zero account calls or writes. The isolated regression suite passed all 67 tests with TypeScript and the production build. Server tests verify protected routes are denied before a database ping and Production registration stays closed even with an explicitly enabled workspace.
+
+Keep the customer, staff and admin implementation available for protected Preview testing. Hosted Preview acceptance and exact-commit CI must be recorded in PR #6. Keep the PR in draft and Vercel Authentication in place until the owner approves the tested release. Real onboarding remains gated separately.

@@ -4,7 +4,7 @@ import { AuthShell } from '../components/common/AuthShell';
 import { useApp } from '../context/AppContext';
 
 export const LoginPage: React.FC = () => {
-  const { logIn, navigateTo } = useApp();
+  const { logIn, navigateTo, capabilities } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -29,7 +29,7 @@ export const LoginPage: React.FC = () => {
       eyebrow="Welcome back"
       title="Log in to Solaris"
       subtitle="Open your saved assessments, solar plans and project updates."
-      footer={
+      footer={capabilities.registration &&
         <span>
           New to Solaris?{' '}
           <button

@@ -1,214 +1,91 @@
-> **Local setup.** Run `npm ci --legacy-peer-deps` from the repository root before starting the frontend and API. The database-backed tests require a local MongoDB instance and use a separate test database.
+# Solaris
 
-> **Project context.** This repository documents the Dheera Green Infra solar-planning collaboration. The [Solaris hackathon repository](https://github.com/KARTIK-githubs/Solaris) retains the team prototype and its original contributor history.
+**Rooftop and community solar planning, with a customer-to-installation workflow.**
 
-# SOLARIS — Together We Shine Brighter
+Solaris is a React and Express application developed through the Dheera Green Infra collaboration in Delhi. It helps explore indicative rooftop sizing, electricity savings and financing alongside role-based enquiries, quotations, installation milestones and maintenance.
 
-An intelligent, regulation-aware solar adoption, community solar planning, affordability optimisation, and transparent credit allocation platform designed for India, starting with Delhi (BSES Rajdhani Power Limited, BSES Yamuna Power Limited, Tata Power DDL).
+> **v1.0 release candidate.** [Draft PR #6](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/pull/6) proposes a public planning experience that works without MongoDB. The protected Preview retains authenticated workflows for fictional acceptance tests. The public launch and merge await owner approval. See the [release runbook](docs/phase-6.md) and [progress record](REVAMP_PROGRESS.md).
 
-**Primary SDG Alignment:**
+## v1.0 release scope
 
-- **SDG 8** — Decent Work and Economic Growth
-- **SDG 9** — Industry, Innovation, and Infrastructure
-- Supporting **SDG 7** — Affordable and Clean Energy
+The Production default is **portfolio mode**. Use the rooftop assessment, deterministic financing, community allocation simulator, optional NASA POWER lookup, browser-local bill OCR and rule-based explanations without an account. Planning inputs and results stay in memory and reset when you reload.
 
----
+The customer, employee and administrator workspaces remain implemented for protected Preview and local use. Production portfolio mode hides sign-in, registration, saved assessments, regulatory screening and report export. The server denies account and workspace API requests before they reach MongoDB. Production registration also stays closed when an operator explicitly enables the authenticated workspace.
 
-## Architecture & Technology Stack
+## Implemented features
 
-- **Frontend:** React 19, TypeScript, Tailwind CSS v4 design tokens, Material Symbols & Lucide Icons, Canvas Confetti
-- **State Management & Persistence:** React `AppContext` for planning inputs and a shared Express API for MongoDB-backed records
-- **Solar Engineering Engine (`src/utils/solarCalculations.ts`):** Deterministic calculations for Delhi insolation (~1,420 kWh/kWp/year), DERC LT-1 domestic tariff brackets, and official PM Surya Ghar: Muft Bijli Yojana subsidies (capped at ₹78,000 for residential 3kW+)
-- **Smart Affordability Optimiser (`src/utils/optimiserEngine.ts`):** Exact combinatorial linear solver optimizing binary participant selection, adhering strictly to budget ceilings, non-negative allocations, 100.0% zero-shortfall reconciliation, and EMI_i < ΔBill_i personal net benefit constraints
-- **Audit & Governance:** Server-side audit events for persisted assessment, support, roster and solver operations
-- **Build:** Vite, hash-based routing, Express, Mongoose and MongoDB-backed sessions
+| Area | Implemented functionality | Important limitation |
+| --- | --- | --- |
+| Solar feasibility | Deterministic sizing, generation estimates and rooftop financial scenarios (EMI, NPV, IRR, payback) | Planning estimates require independent engineering and financial review |
+| Solar resource | Optional NASA POWER climatology lookup | Horizontal irradiation approximates the solar resource. Tilt, orientation and shading require a site assessment |
+| Community planning | Equal and demand-weighted allocations across participating households, subject to capacity and budget constraints | Interconnection and utility billing rules require independent verification |
+| Bill review | Browser-local PNG/JPEG OCR and text-PDF extraction, with user correction and confirmation | Use images or manual entry for scanned PDFs. Raw bills stay in the browser |
+| Advisory | Public rule-based explanations in assessment results. Protected workspaces retain authenticated explanations and staff drafts | Hosted live Groq remains unverified |
+| Operations | MongoDB-backed enquiries, quotation revisions, installation milestones, maintenance, notices and audit history | Hosted end-to-end persistence remains unverified |
+| Documents | Account-scoped metadata and archival | Private file-byte storage and download need an approved provider |
+| Access | Customer/employee/admin sessions, authorization and account isolation | Phase 6 blocks Production signup. Email verification and recovery remain incomplete |
 
----
+Illustrative views use synthetic monitoring data and fictional customer figures. Utility approval and installation outcomes require separate verification.
 
-## Demonstration Personas
+## Local screenshots
 
-| Role                        | Demo User   | Context                                                               |
-| --------------------------- | ----------- | --------------------------------------------------------------------- |
-| Household / Resident        | Rohit Rao   | Flat 301, Pocket 2 RWA, 5.0 kW Sanctioned load                        |
-| MSME / Business Owner       | Alok Gupta  | Shree Fabric Mills, 25.0 kW Sanctioned load, accelerated depreciation |
-| RWA / Community Coordinator | Anita Verma | General Secretary, Gulmohar Enclave RWA                               |
+Captured from the local build. The rooftop image is illustrative and the assessment uses fictional inputs.
 
----
+![Solaris landing page with a link to the rooftop feasibility calculator](solaris-local-landing.webp)
 
-## Implemented Routes & Features
+![Guided rooftop assessment results with estimated capacity, payback and projected cash flow](solaris-local-assessment.webp)
 
-| Route                | Feature                                                                                           | Status       |
-| -------------------- | ------------------------------------------------------------------------------------------------- | ------------ |
-| `/`                  | Public Landing Page                                                                               | **Complete** |
-| `/login`             | Email/password login                                                                              | **Complete** |
-| `/signup`            | Account creation → onboarding                                                                     | **Complete** |
-| `/onboarding`        | 5-step profile wizard (DISCOM, CA, bill, housing, terrace, solar goal)                            | **Complete** |
-| `/dashboard`         | Main cockpit (KPIs, generation chart, consent banner, activity feed)                              | **Complete** |
-| `/assessment`        | Solar feasibility calculator (sizing, subsidy, payback, 3-model matrix)                           | **Complete** |
-| `/regulations`       | Regulatory checker (Residential/MSME tabs, VNM/CAPEX/GNM/P2P)                                     | **Complete** |
-| `/community`         | Community workspace (roster, governance, timeline, terrace envelope)                              | **Complete** |
-| `/optimiser`         | Smart affordability optimiser (linear solver, stress tests, scenario tabs)                        | **Complete** |
-| `/credit-allocation` | Transparent allocation ledger (radial dial, node cards, lifecycle, reconciliation)                | **Complete** |
-| `/monitoring`        | Synthetic O&M panel (inverter, generation, performance ratio, alerts)                             | **Complete** |
-| `/reports`           | Exportable statements (feasibility, community, optimisation, allocation, regulatory, maintenance) | **Complete** |
-| `/admin`             | Read-only audit logs & statutory rules                                                            | **Complete** |
+## Tech stack
 
----
+React 19 · TypeScript · Vite · Tailwind CSS 4 · Express · Mongoose/MongoDB · Tesseract.js · PDF.js · NASA POWER · optional Groq · Vercel.
 
-## Critical End-to-End Demo Flow
+The solar and financial engines calculate results deterministically. The optional server-side Groq integration selects a focus from a fixed list. Solaris generates the explanation and figures from its own logic.
 
-1. **Landing** → Explore solar potential, review 4-step roadmap
-2. **Signup** → Create account (email/password) → auto-redirect to onboarding
-3. **Onboarding** → Select DISCOM (BRPL), verify CA #102948192, adjust monthly bill (₹6,850), pick housing/terrace, choose "Join Community Solar (VNM)"
-4. **Assessment** → Calculates 4.2 kWp optimal, ₹1.32L net cost after ₹78k subsidy, 2.4-year payback
-5. **Regulations** → Reviews DERC VNM 2024 clearance
-6. **Community** → Inspects Gulmohar Enclave RWA cohort, capitalization progress
-7. **Optimiser** → Tests 12 kWp, runs stress contingencies (Monsoon -20%, Rate spike +1.5%)
-8. **Credit Allocation** → Verifies 100% reconciled radial allocation (Flat 301=40%, 204=35%, 102=25%)
-9. **Consent** → Digital signature on VNM agreement, audit log entry
-10. **Monitoring/Reports** → Downloads planning statement, checks synthetic telemetry
+## Run locally
 
----
+Requirements: Node.js 24 and npm. MongoDB is required for stored accounts and business workflows.
 
-## Quick Start
-
-### 1. Prerequisites
-- **Node.js**: v24
-- **MongoDB** *(optional for local testing; required for database persistence)*: Running locally on port 27017 or remote via `MONGODB_URI`
-
-### 2. Environment Setup
-Copy the example environment file and configure variables as needed:
 ```bash
+npm ci --legacy-peer-deps
 cp .env.example .env
-```
-Key environment variables:
-- `PORT`: Backend server port (default: `5000`)
-- `MONGODB_URI`: MongoDB connection string (default: `mongodb://127.0.0.1:27017/solaris_dheera`)
-- `GROQ_API_KEY`: Groq API key for live AI assistant (optional; if omitted or invalid, the backend automatically uses the deterministic offline rule engine)
-- `TRUSTED_ORIGINS`: Comma-separated origins for approved browser requests. See the deployment notes below.
-
-### 3. Running Backend & Frontend
-
-#### Option A: Run Both Concurrently (Recommended)
-```bash
 npm run dev:all
 ```
 
-#### Option B: Run in Separate Terminals
-**Terminal 1 (Backend API Server on port 5000):**
-```bash
-npm run server
-```
+In Windows Command Prompt, use `copy .env.example .env`. In PowerShell, use `Copy-Item .env.example .env`. The frontend runs on port 3000 and the API defaults to port 5000. Set `MONGODB_URI` privately for local database access. The rule-based advisory works without `GROQ_API_KEY`. Keep credentials out of version control. See the [Phase 1 guide](docs/phase-1.md) for setup and staff provisioning.
 
-**Terminal 2 (Vite Frontend on port 3000):**
-```bash
-npm run dev
-```
+### Verify
 
-### 4. Verification & Testing
+Start a disposable MongoDB instance on `127.0.0.1:27017` for the backend and API suites. Run `npm test` by itself for the database-independent calculator, bill extraction and advisory tests.
+
 ```bash
-# Type-check / lint TypeScript
 npm run lint
-
-# Run deterministic solar calculation & optimiser tests (12/12)
-npm test
-
-# Run backend API verification tests
-npm run test:backend
-npm run test:api
-
-# Production build
+npm run test:all
 npm run build
-
-# Preview production build
-npm run preview
 ```
 
----
+The [progress record](REVAMP_PROGRESS.md) distinguishes local, CI and hosted verification.
 
-## Deployment (Vercel)
+## Walkthrough with fictional data
 
-```bash
-npm i -g vercel
-vercel login
-vercel
-```
+Start with the public assessment. For authenticated features, use fictional accounts on a disposable local database. Create an assessment, submit an enquiry, review a quotation, follow installation milestones and open a maintenance request. Provision employee and administrator roles through the documented backend process.
 
-- **Build Command:** `npm run build`
-- **Output Directory:** `dist`
-- **Install Command:** `npm install --legacy-peer-deps`
-- Hash-based routing works natively; `vercel.json` handles SPA rewrites
+Bill review follows **select file → extract locally → review/correct → confirm → apply inputs**. Saving an assessment is a separate action.
 
----
+## Project documentation
 
-## Project Structure
+- [Phase 1 — Authentication and access](docs/phase-1.md)
+- [Phase 2 — Solar and finance methodology](docs/phase-2.md)
+- [Phase 3 — Browser-local OCR and advisory](docs/phase-3.md)
+- [Phase 4 — Business workflows](docs/phase-4.md)
+- [Phase 5 — UI and accessibility](docs/phase-5.md)
+- [Phase 6 — Release runbook and gates](docs/phase-6.md)
 
-```
-src/
-├── App.tsx                    # Root, routing, providers
-├── main.tsx                   # Entry point
-├── index.css                  # Tailwind v4 @theme, animations, focus rings
-├── index.html                 # Viewport, fonts, Material Symbols
-├── context/
-│   └── AppContext.tsx         # Global state & actions
-├── components/common/
-│   ├── Header.tsx             # Top bar, user menu, mobile menu
-│   ├── Sidebar.tsx            # Collapsible overlay drawer
-│   ├── BottomNav.tsx          # Mobile bottom nav
-│   ├── AuthShell.tsx          # Auth page layout
-│   ├── ConsentModal.tsx       # Digital consent signing
-│   ├── InviteModal.tsx        # Community invitations
-│   └── ReportExportModal.tsx  # PDF/CSV export
-├── pages/                     # 13 page components
-├── utils/
-│   ├── solarCalculations.ts   # Feasibility math
-│   └── optimiserEngine.ts     # LP solver for allocation
-├── data/
-│   └── mockData.ts            # Demo users, community, rules, tickets
-└── types/
-    └── index.ts               # TypeScript interfaces
-```
+## Release boundaries
 
----
+The primary Vercel project is `solaris-dheera-green-infra`; `main` is the Production branch. Vercel Authentication must remain enabled for **All Deployments**. The protected Preview at `3476a2a` passed the database readiness probe. Production persistence remains unverified. In portfolio mode, `/api/ready` reports that the application is ready with the database disabled. Email verification, password recovery, hosted persistence, data-protection procedures and backup restoration remain prerequisites for public onboarding.
 
-## Key Implementation Details
+Solar output, tariff, subsidy and financing scenarios are planning estimates. Confirm roof conditions, tariffs, financing terms and current policy independently. Utility approvals and billing decisions remain with the authorized provider.
 
-### Authentication and data access
+## Credits
 
-See [Phase 1 setup and permissions](docs/phase-1.md) for session behavior, endpoint permissions, staff provisioning, legacy records and isolated database testing.
-
-### Optimiser (Deterministic Linear Program)
-
-- Runs client-side in <10ms via `useEffect` in AppContext
-- Maximizes participants with net positive savings
-- Constraints: budget ceiling, EMI cap (₹4,500/mo), DERC transformer limits, sanctioned load
-- Stress tests: Monsoon -20%, Rate spike +1.5%, Unit dropout, Subsidy delay
-- Outputs: share %, kWp, kWh, EMI, net benefit, resilience rating
-
-### Accessibility (WCAG 2.1 AA)
-
-- Contrast ≥ 4.5:1 (muted text #5f6865)
-- Focus rings on all interactive elements
-- ARIA roles on tabs, accordions, menus
-- Reduced motion support (`prefers-reduced-motion`)
-- Touch targets ≥ 44×44px
-- Viewport zoom enabled
-- No emoji as structural icons (Material Symbols only)
-
----
-
-## Statutory Disclaimer
-
-Solaris provides regulatory planning guidance and algorithmic simulation models under Delhi Electricity Regulatory Commission (DERC) regulations. Official metering approvals, sanctioned load expansions, and final electricity tariff credit settlements are administered strictly by authorized DISCOMs (BSES Rajdhani, BSES Yamuna, Tata Power DDL). Documents generated by Solaris are internal planning statements and do not represent official utility electricity bills.
-
----
-
-## Hackathon Metadata
-
-- **Event:** Prompt-ae-thon
-- **Built with:** opencode
-- **Design System:** ui-ux-pro-max skill (Glassmorphism + Community/Forum Landing)
-- **Repository:** [GitHub](https://github.com/aryandas2911/Solaris)
-
-
-**Credits.** The original Solaris engine was developed by Aryan Das, Ayush Bhatt and Priyal Choudhary. Kartik Aggarwal adapted the project during his work with Dheera Green Infra. The original repository and commit history preserve the full team record.
+The original Solaris engine was developed by **Aryan Das, Ayush Bhatt and Priyal Choudhary**. **Kartik Aggarwal** adapted and extended the project through work with Dheera Green Infra. The [original team repository](https://github.com/aryandas2911/Solaris), [team prototype on Kartik’s GitHub](https://github.com/KARTIK-githubs/Solaris) and commit history preserve the project’s origins and contributor record.

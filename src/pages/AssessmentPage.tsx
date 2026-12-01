@@ -40,7 +40,7 @@ function AssessmentField({ id, label, value, max, change, hints, presets }: {
 }
 
 export const AssessmentPage: React.FC = () => {
-  const { currentUser, updateCurrentUser, navigateTo, isAuthenticated } = useApp();
+  const { currentUser, updateCurrentUser, navigateTo, isAuthenticated, capabilities } = useApp();
 
   const [billAmount, setBillAmount] = useState<number>(currentUser.monthlyBillInr ?? 6850);
   const [terraceArea, setTerraceArea] = useState<number>(currentUser.terraceAreaSqFt ?? 650);
@@ -254,7 +254,7 @@ export const AssessmentPage: React.FC = () => {
 
       <section className="space-y-4" hidden={step !== 5}>
           {/* Persistence Action Box */}
-          <div className="p-3 bg-[#FBFBF9] border border-[#CBD2CA] rounded-lg space-y-2.5">
+          {capabilities.workspace ? <div className="p-3 bg-[#FBFBF9] border border-[#CBD2CA] rounded-lg space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-headline font-bold text-[#1A2421] uppercase tracking-wider">
                 Save the assessment
@@ -290,7 +290,7 @@ export const AssessmentPage: React.FC = () => {
                 )}
               </div>
             )}
-          </div>
+          </div> : <p className="text-sm sol-panel">Portfolio demo. These results stay in this tab and reset when you reload.</p>}
       {isAuthenticated && (
         <section className="rounded-lg border border-[#CBD2CA] bg-white p-4" aria-label="Saved assessments">
           <h2 className="font-semibold">Saved assessments</h2>
@@ -603,7 +603,7 @@ export const AssessmentPage: React.FC = () => {
       </div>
 
       {/* Navigation & Action Footer Deck */}
-      <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+      {capabilities.workspace && <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
         <button
           type="button"
           onClick={() => navigateTo('/regulations')}
@@ -621,7 +621,7 @@ export const AssessmentPage: React.FC = () => {
           <span className="text-[18px] text-[#0F2D24]"><Download size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
           <span>Download Feasibility Dossier (.PDF)</span>
         </button>
-      </div>
+      </div>}
 
       </section>
 
