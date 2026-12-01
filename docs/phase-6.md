@@ -2,9 +2,13 @@
 
 Solaris serves the React build and Express API through the primary Vercel project, `solaris-dheera-green-infra`. MongoDB stores accounts, hashed sessions, saved estimates and operational records. The public calculator can run without a database. Account verification, recovery and production persistence remain release gates. Keep Vercel Authentication set to **All Deployments**.
 
-## Release status · December 2026
+## v1.0 release candidate · December 2026
 
-Phase 6 remains in [draft PR #6](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/pull/6). At `c7faffa`, 66 automated tests, TypeScript and the production build passed locally and in [GitHub Actions](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46611728301). The Preview branch now has a scoped MongoDB binding. The last verified Preview `/api/ready` returned HTTP 503 with `stage: parse`, `name: MongoParseError` and `category: connection_failed`. Readiness with the updated binding remains unverified. Production connectivity remains unresolved. Hosted troubleshooting is paused. Keep Vercel Authentication enabled for All Deployments and Production signup restricted.
+Phase 6 remains in [draft PR #6](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/pull/6). The protected Preview at `3476a2a` returned `{"status":"ready"}` on December 1. This verifies a database ping on that specific Preview. Earlier URI parsing failures are preserved in the [progress record](../REVAMP_PROGRESS.md). Production database persistence remains unverified.
+
+**Proposed Production mode:** the public rooftop assessment, financing calculations, fictional community allocation simulator, NASA POWER with manual fallback, browser-local OCR and rule-based explanations are available without an account. Inputs and results remain in memory. Portfolio mode hides sign-in, signup, private navigation, saved assessments, report export and regulatory screening. The API rejects protected operations before database access. `/api/ready` returns `{"status":"ready","database":{"status":"disabled"}}` in this mode.
+
+Protected Preview and local development retain authenticated operations with their existing role and ownership checks. Keep Vercel Authentication enabled for All Deployments through final approval. Production signup remains disabled even when the authenticated workspace is explicitly enabled.
 
 ## Deployment and data isolation
 
@@ -15,7 +19,9 @@ Phase 6 remains in [draft PR #6](https://github.com/KARTIK-githubs/Solaris----Dh
 | `MONGODB_URI` | Production uses `solaris_production`. Phase 6 Preview needs a branch-scoped secret for a separate database ending in `_preview`. Give each environment a separate Atlas user with access to its own database. |
 | `VERCEL`, `VERCEL_ENV`, Vercel URL metadata | Enable Vercel system variables. They identify scope and known deployment origins. |
 | `TRUSTED_ORIGINS` | Set only exact authorized origins when a non-default deployment host requires it. |
-| `GROQ_API_KEY` | Optional server-side secret. Use deterministic advisory while unconfigured. |
+| `GROQ_API_KEY` | Optional server-side secret for authenticated advisory. Public explanations use local rules. |
+| `SOLARIS_PORTFOLIO_ONLY=1` | Optional local or Preview override to exercise the Production portfolio experience. Production defaults to this experience. |
+| `SOLARIS_ENABLE_PRODUCTION_WORKSPACE=1` | Explicit future Production opt-in for existing accounts. Leave unset for v1.0. Require renewed approval and verify hosted persistence before enabling it. This setting cannot enable Production registration. |
 
 At the initial Phase 6 inspection, the primary dashboard showed Production Ready at `a49fcfe`, sourced from `main`. Project settings then showed a Production MongoDB secret and a Preview secret scoped to `revamp/solaris-foundation`. The `revamp/solaris-production` binding was added later. Atlas database grants were verified separately in Phase 1. The two similarly named Vercel projects (`-x9hf` and `-9fol`) were left in place.
 
@@ -25,7 +31,7 @@ During initial Phase 6 verification, one fictional login on protected Production
 
 Use this procedure only when troubleshooting resumes with owner approval.
 
-1. Confirm the affected deployment ID, commit, project and scope. `GET /api/health` reports that the process can serve requests and its current connection state. On a Phase 6 deployment, `GET /api/ready` actively pings the database and returns only readiness or a generic 503. It does not verify collection write permissions.
+1. Confirm the affected deployment ID, commit, project and scope. `GET /api/health` reports that the process can serve requests and its current connection state. In workspace mode, `GET /api/ready` pings the database and returns readiness or a generic 503. Verify write permissions and persistence separately. In portfolio mode readiness reports that the database is disabled.
 2. Use the server-generated `X-Request-ID` to find the matching record in Vercel Runtime Logs. Phase 6 logs the request ID, environment scope and error category. For Preview readiness failures it also records the stage and allowlisted error fields. Keep credentials, raw error text and other sensitive details out of issue reports.
 3. For missing or invalid configuration, check the environment binding and URI privately. For authentication or permission errors, check the Atlas user, database grant, authentication database and URI encoding. For DNS errors, verify the SRV hostname and resolver. For TLS errors, confirm trusted certificates and runtime compatibility. For network errors or timeouts, compare the expected Vercel egress path with existing Atlas access controls and cluster health. A mixed or generic category needs deeper provider evidence. Keep certificate verification and network restrictions in place.
 4. Apply only the confirmed correction. Vercel environment changes take effect in new deployments, so redeploy once only if required. Recheck readiness. Verify persistence and account isolation separately using approved fictional fixtures on isolated Preview. An authorized production persistence check needs its own plan for fixture records and cleanup.
@@ -61,8 +67,9 @@ GitHub Actions passed at both `e2e099c` and `c7faffa`. The 66-test milestone add
 | Tests and build | **Verified at `c7faffa`.** All 66 automated tests, TypeScript and the production build passed locally and in CI. The earlier local dependency audit passed. |
 | Pricing and calculations | **Locally verified.** Deterministic calculation, financing, community allocation and quote snapshot cases pass. NASA POWER horizontal climatology is an input estimate. Subsidy and tariff assumptions require independent confirmation. |
 | Workflows and accessibility | **Locally verified.** Three-role Chromium flow covered quotation through service assignment. API tests cover revision integrity, idempotency, permissions and persistence. Chromium checked 320, 390, 768 and 1366 px and keyboard interactions. A full assistive-technology review remains outstanding. |
-| Hosted Preview persistence, permissions and critical workflows | **On hold.** The last verified readiness probe failed. The updated binding and the hosted critical workflows remain unverified. |
+| Protected Preview persistence, permissions and critical workflows | **Partially verified.** Database readiness passed at `3476a2a`. Full hosted workflow acceptance is separate. |
 | Hosted OCR and live Groq | **Unverified.** Local fictional bill OCR passed. Live Groq is optional while the rule-based fallback is in use. |
 | Data retention and recovery | **Pending.** Define retention and deletion rules before collecting real customer records. Confirm backup availability and rehearse isolated restoration. |
 | Private file storage | **Optional.** Retain metadata-only handling until file storage is explicitly in scope and a private provider is configured. |
-| Public launch | **Blocked.** Requires verified database persistence and hosted critical workflows, account verification and recovery for public onboarding, data-handling and recovery procedures, and explicit owner approval. |
+| Public portfolio launch | **Pending.** Requires an accepted release candidate, explicit owner approval and post-merge Production verification in portfolio mode. |
+| Real customer onboarding | **Blocked.** Requires verified Production persistence and hosted critical workflows, email verification and recovery, data retention, an isolated restore rehearsal and separate owner approval. |
