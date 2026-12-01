@@ -21,6 +21,14 @@ Solaris is a React and Express application developed through the Dheera Green In
 
 Illustrative views use synthetic monitoring data and fictional customer figures. Utility approval and installation outcomes require separate verification.
 
+## Local screenshots
+
+Captured from the local build. The rooftop image is illustrative and the assessment uses fictional inputs.
+
+![Solaris landing page with a link to the rooftop feasibility calculator](solaris-local-landing.webp)
+
+![Guided rooftop assessment results with estimated capacity, payback and projected cash flow](solaris-local-assessment.webp)
+
 ## Tech stack
 
 React 19 · TypeScript · Vite · Tailwind CSS 4 · Express · Mongoose/MongoDB · Tesseract.js · PDF.js · NASA POWER · optional Groq · Vercel.
