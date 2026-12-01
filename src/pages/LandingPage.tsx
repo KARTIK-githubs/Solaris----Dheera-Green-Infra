@@ -30,7 +30,9 @@ function jumpTo(id: string) {
 }
 
 export function LandingPage() {
-  const { navigateTo, isAuthenticated } = useApp();
+  const { navigateTo, isAuthenticated, capabilities } = useApp();
+  const planningSteps = capabilities.workspace ? steps : steps.slice(0, 3);
+  const availableFeatures = capabilities.workspace ? features : features.slice(0, 6);
   return <div className="sol-landing">
     <button className="sol-skip" onClick={() => jumpTo('solar-introduction')}>Skip to content</button>
     <header className="sol-public-header">
@@ -41,9 +43,9 @@ export function LandingPage() {
           <button type="button" onClick={() => jumpTo('solar-capabilities')}>Features</button>
           <button type="button" onClick={() => jumpTo('solar-assumptions')}>Assumptions</button>
         </nav>
-        <button type="button" className="sol-button sol-button-outline sol-public-signin" onClick={() => navigateTo(isAuthenticated ? '/dashboard' : '/login')}>
+        {capabilities.workspace && <button type="button" className="sol-button sol-button-outline sol-public-signin" onClick={() => navigateTo(isAuthenticated ? '/dashboard' : '/login')}>
           {isAuthenticated ? 'Workspace' : 'Sign in'} <ArrowRight size={16} aria-hidden="true" />
-        </button>
+        </button>}
       </div>
     </header>
 
@@ -55,6 +57,9 @@ export function LandingPage() {
         <div className="sol-hero-actions">
           <button className="sol-button sol-button-primary" onClick={() => navigateTo('/assessment')}>
             Explore Solar Feasibility <ArrowRight size={18} aria-hidden="true" />
+          </button>
+          <button className="sol-button sol-button-quiet" onClick={() => navigateTo('/community-simulator')}>
+            Community Solar Simulator <ArrowRight size={17} aria-hidden="true" />
           </button>
           <button className="sol-button sol-button-quiet" onClick={() => jumpTo('solar-method')}>
             Learn How It Works <ArrowDown size={17} aria-hidden="true" />
@@ -74,7 +79,7 @@ export function LandingPage() {
           <h2 id="method-title">From roof to project plan.</h2>
         </div>
         <ol className="sol-steps">
-          {steps.map((step, index) => <li key={step.title}>
+          {planningSteps.map((step, index) => <li key={step.title}>
             <span className="sol-step-index" aria-hidden="true">0{index + 1}</span>
             <h3>{step.title}</h3><p>{step.description}</p>
           </li>)}
@@ -86,11 +91,13 @@ export function LandingPage() {
       <div className="sol-wrap">
         <div className="sol-section-heading">
           <p className="sol-kicker"><span /> Platform capabilities</p>
-          <h2 id="capabilities-title">Model the investment. Manage the work.</h2>
-          <p>Use the public calculator to explore a system. Sign in to save your results and move the project forward.</p>
+          <h2 id="capabilities-title">Plan a rooftop or shared solar system.</h2>
+          <p>{capabilities.workspace
+            ? 'Explore a system in the public calculator, or sign in to use your workspace.'
+            : 'Portfolio demo. Calculator and simulator inputs stay in this tab and are cleared when you reload.'}</p>
         </div>
         <div className="sol-feature-grid">
-          {features.map(({ icon: Icon, title, detail }) => <article key={title} className="sol-feature">
+          {availableFeatures.map(({ icon: Icon, title, detail }) => <article key={title} className="sol-feature">
             <span className="sol-feature-icon"><Icon size={22} strokeWidth={1.65} aria-hidden="true" /></span>
             <h3>{title}</h3><p>{detail}</p>
           </article>)}
@@ -118,7 +125,8 @@ export function LandingPage() {
         <div><SolarisBrand /><p>A solar planning collaboration with Dheera Green Infra.</p></div>
         <nav aria-label="Footer navigation">
           <button onClick={() => navigateTo('/assessment')}>Solar calculator</button>
-          <button onClick={() => navigateTo('/regulations')}>Regulatory checker</button>
+          <button onClick={() => navigateTo('/community-simulator')}>Community solar simulator</button>
+          {capabilities.workspace && <button onClick={() => navigateTo('/regulations')}>Regulatory checker</button>}
           <a href="https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra#readme">Project documentation</a>
         </nav>
         <p className="sol-footer-credit">Original Solaris engine by Aryan Das, Ayush Bhatt and Priyal Choudhary. Adapted by Kartik Aggarwal during his internship with Dheera Green Infra.</p>
