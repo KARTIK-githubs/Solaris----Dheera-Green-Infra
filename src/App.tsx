@@ -20,6 +20,7 @@ const DocumentsPage = lazy(() => import('./pages/DocumentsPage').then(module => 
 const SupportPage = lazy(() => import('./pages/SupportPage').then(module => ({ default: module.SupportPage })));
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then(module => ({ default: module.OnboardingPage })));
 const AssessmentPage = lazy(() => import('./pages/AssessmentPage').then(module => ({ default: module.AssessmentPage })));
+const CommunitySimulatorPage = lazy(() => import('./pages/PhaseTwoScenario').then(module => ({ default: module.CommunitySimulatorPage })));
 const RegulationsPage = lazy(() => import('./pages/RegulationsPage').then(module => ({ default: module.RegulationsPage })));
 const CommunityPage = lazy(() => import('./pages/CommunityPage').then(module => ({ default: module.CommunityPage })));
 const OptimiserPage = lazy(() => import('./pages/OptimiserPage').then(module => ({ default: module.OptimiserPage })));
@@ -32,8 +33,10 @@ const staffPaths = new Set(['/community', '/optimiser', '/credit-allocation', '/
 const previewPaths = new Set(['/dashboard-preview', '/installation', '/performance', '/savings', '/documents', '/monitoring']);
 
 const RouterView: React.FC = () => {
-  const { currentPath, isAuthenticated, navigateTo, currentUser, isAiModalOpen, setIsAiModalOpen, session, isRestoringSession, sessionError, restoreSession } = useApp();
-  const isPublicPath = currentPath === '/' || currentPath === '/login' || currentPath === '/signup' || currentPath === '/assessment';
+  const { currentPath, isAuthenticated, navigateTo, currentUser, isAiModalOpen, setIsAiModalOpen, session, isRestoringSession, sessionError, restoreSession, capabilities } = useApp();
+  const isPlanningTool = currentPath === '/assessment' || currentPath === '/community-simulator';
+  const isAccountEntry = currentPath === '/login' || currentPath === '/signup';
+  const isPublicPath = currentPath === '/' || isAccountEntry || isPlanningTool;
   const needsOnboarding = currentUser?.needsOnboarding === true;
   const hasCompletedOnboarding = currentUser?.onboardingCompleted === true;
 
@@ -42,7 +45,7 @@ const RouterView: React.FC = () => {
     ((staffPaths.has(currentPath) || currentPath.startsWith('/community/')) && !isStaff);
 
   useEffect(() => {
-    if (isRestoringSession || sessionError) return;
+    if (isRestoringSession || sessionError || !capabilities.workspace) return;
     if (!isAuthenticated && !isPublicPath) {
       if (currentPath !== '/') {
         navigateTo('/login');
@@ -56,7 +59,7 @@ const RouterView: React.FC = () => {
       // Redirect away from onboarding once completed
       navigateTo('/dashboard');
     }
-  }, [currentPath, isAuthenticated, isPublicPath, needsOnboarding, hasCompletedOnboarding, navigateTo, isRestoringSession, sessionError, restricted]);
+  }, [currentPath, isAuthenticated, isPublicPath, needsOnboarding, hasCompletedOnboarding, navigateTo, isRestoringSession, sessionError, restricted, capabilities.workspace]);
 
   const getSubtitle = () => {
     switch (currentPath) {
@@ -128,6 +131,8 @@ const RouterView: React.FC = () => {
         return <OnboardingPage />;
       case '/assessment':
         return <AssessmentPage />;
+      case '/community-simulator':
+        return <CommunitySimulatorPage />;
       case '/regulations':
         return <RegulationsPage />;
       case '/community':
@@ -150,11 +155,18 @@ const RouterView: React.FC = () => {
     }
   };
 
-  const showAppShell = isAuthenticated && (!isPublicPath || currentPath === '/assessment');
+  const showAppShell = capabilities.workspace && isAuthenticated && (!isPublicPath || currentPath === '/assessment');
   const requiresSession = !isPublicPath;
   let content: React.ReactNode;
-  if (requiresSession && isRestoringSession) {
+  if ((requiresSession || isAccountEntry) && isRestoringSession) {
     content = <p className="sol-session-state" role="status">Restoring your Solaris session…</p>;
+  } else if (((requiresSession || isAccountEntry) && !capabilities.workspace)
+    || (currentPath === '/signup' && !capabilities.registration)) {
+    content = <section className="sol-session-state" aria-labelledby="portfolio-title">
+      <h1 id="portfolio-title">{currentPath === '/signup' ? 'Registration is closed' : 'Workspace unavailable'}</h1>
+      <p>Explore the planning tools without an account.</p>
+      <button type="button" className="sol-button sol-button-primary" onClick={() => navigateTo('/assessment')}>Open the calculator</button>
+    </section>;
   } else if (requiresSession && sessionError) {
     content = <section className="sol-session-state" aria-labelledby="session-title">
       <h1 id="session-title">Session unavailable</h1>
@@ -191,10 +203,10 @@ const RouterView: React.FC = () => {
         </>
       ) : (
         <main className="flex-1 w-full">
-          {currentPath === '/assessment' && <header className="sol-public-header mb-5">
+          {isPlanningTool && <header className="sol-public-header mb-5">
             <div className="sol-wrap sol-public-nav">
               <SolarisBrand />
-              <button className="sol-button sol-button-outline" onClick={() => navigateTo('/login')}>Sign in</button>
+              {capabilities.workspace && <button className="sol-button sol-button-outline" onClick={() => navigateTo(isAuthenticated ? '/dashboard' : '/login')}>{isAuthenticated ? 'Workspace' : 'Sign in'}</button>}
             </div>
           </header>}
           <Suspense key={session?.id ?? 'public'} fallback={<p className="sol-session-state" role="status">Loading Solaris…</p>}>{content}</Suspense></main>
