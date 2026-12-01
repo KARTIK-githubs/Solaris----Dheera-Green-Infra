@@ -4,6 +4,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import { requireSession, requireRole, limitAccountOperation } from './auth/access.js';
 import { authRouter } from './auth/routes.js';
 import { checkDbReadiness, databaseUnavailable, isDatabaseUnavailable, isDbConnected, logDatabaseFailure } from './config/db.js';
+import { releaseCapabilities } from './config/release.js';
 import { assessmentRouter } from './routes/assessmentRoutes.js';
 import { communityRouter } from './routes/communityRoutes.js';
 import { optimiserRouter } from './routes/optimiserRoutes.js';
@@ -67,10 +68,17 @@ app.use('/api', (req, res, next) => {
 });
 
 app.use(express.json({ limit: '32kb' }));
+app.get('/api/capabilities', (_req, res) => {
+  res.json({ success: true, data: releaseCapabilities() });
+});
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', database: { status: isDbConnected() ? 'connected' : 'disconnected' } });
+  const databaseStatus = releaseCapabilities().workspace
+    ? (isDbConnected() ? 'connected' : 'disconnected')
+    : 'disabled';
+  res.json({ status: 'ok', database: { status: databaseStatus } });
 });
 app.get('/api/ready', async (_req, res) => {
+  if (!releaseCapabilities().workspace) return res.json({ status: 'ready', database: { status: 'disabled' } });
   if (!(await checkDbReadiness(res.locals.requestId))) return databaseUnavailable(res);
   res.json({ status: 'ready' });
 });
@@ -84,6 +92,14 @@ app.get('/api/solar-resource', async (req, res) => {
   } catch {
     return res.status(503).json({ success: false, error: 'Solar resource data is unavailable. Use your manual assumption.' });
   }
+});
+
+app.use('/api', (req, res, next) => {
+  if (releaseCapabilities().workspace) return next();
+  const error = req.path === '/auth/register'
+    ? 'Account registration is currently unavailable.'
+    : 'Workspaces are unavailable in portfolio mode.';
+  res.status(403).json({ success: false, error });
 });
 
 app.use('/api/auth', authRouter);
