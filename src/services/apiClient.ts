@@ -9,6 +9,11 @@ export interface AccountSession {
   role: 'customer' | 'employee' | 'admin';
 }
 
+export interface ReleaseCapabilities {
+  workspace: boolean;
+  registration: boolean;
+}
+
 export interface ApiResponse<T = any> {
   success?: boolean;
   status?: string;
@@ -39,7 +44,8 @@ export function setApiAccount(id: string | null) {
 async function request<T = any>(path: string, method = 'GET', payload?: unknown): Promise<ApiResponse<T>> {
   const headers = new Headers();
   const accountId = expectedAccountId;
-  const sessionBound = path === '/auth/logout' || (!path.startsWith('/auth/') && path !== '/health' && !path.startsWith('/solar-resource?'));
+  const sessionBound = path === '/auth/logout' || (!path.startsWith('/auth/') && path !== '/health' &&
+    path !== '/capabilities' && !path.startsWith('/solar-resource?'));
   if (accountId && sessionBound) headers.set('X-Solaris-Account', accountId);
   if (method !== 'GET') headers.set('X-Solaris-Request', '1');
   if (payload !== undefined) headers.set('Content-Type', 'application/json');
@@ -94,6 +100,7 @@ export type EnquiryAction = { employeeId: string } | { stage: string } | { note:
 export type EnquiryEmployee = { id: string; name: string };
 
 export const apiClient = {
+  getCapabilities: () => request<ReleaseCapabilities>('/capabilities'),
   getOperationsSummary: () => request<OperationsSummary>('/workflows/summary'),
   getQuoteBook: (leadId: string) => request<QuoteBook>(`/workflows/leads/${encodeURIComponent(leadId)}/quotes`),
   draftQuote: (leadId: string, draft: QuoteDraft) =>
