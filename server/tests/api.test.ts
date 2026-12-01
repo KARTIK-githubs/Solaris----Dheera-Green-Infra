@@ -431,14 +431,57 @@ describe('Phase 6 release gates', () => {
     }
   });
 
-  test('blocks production registration and refuses a preview URI before connecting', async context => {
+  test('leaves public planning APIs available and denies account operations in production portfolio mode', async context => {
+    const previousEnvironment = process.env.VERCEL_ENV;
+    const previousOptIn = process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE;
+    process.env.VERCEL_ENV = 'production';
+    delete process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE;
+    assert(mongoose.connection.db);
+    const ping = context.mock.method(mongoose.connection.db, 'command', async () => {
+      throw new Error('Portfolio mode should never ping the database.');
+    });
+    try {
+      assert.deepEqual((await api('/capabilities')).body, {
+        success: true, data: { workspace: false, registration: false }
+      });
+      assert.deepEqual((await api('/ready')).body, { status: 'ready', database: { status: 'disabled' } });
+      assert.deepEqual((await api('/health')).body, { status: 'ok', database: { status: 'disabled' } });
+      assert.equal((await api('/solar-resource?latitude=invalid&longitude=0')).code, 400);
+      assert.equal(ping.mock.callCount(), 0);
+      for (const [path, method] of [
+        ['/auth/register', 'POST'], ['/auth/login', 'POST'], ['/auth/session', 'GET'], ['/auth/logout', 'POST'],
+        ['/assessments', 'GET'], ['/assessments', 'POST'], ['/workflows/leads', 'GET'],
+        ['/workflows/leads', 'POST'], ['/community', 'GET'], ['/optimiser/solve', 'POST'],
+        ['/support/requests', 'POST'], ['/audit-logs', 'GET'], ['/ai/assistant', 'POST']
+      ]) {
+        const response = await api(path, { method, cookie: customerCookie });
+        assert.equal(response.code, 403, path);
+        assert.equal(response.headers.get('set-cookie'), null);
+      }
+    } finally {
+      if (previousEnvironment === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = previousEnvironment;
+      if (previousOptIn === undefined) delete process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE;
+      else process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE = previousOptIn;
+    }
+    assert.deepEqual((await api('/capabilities')).body, {
+      success: true, data: { workspace: true, registration: true }
+    });
+  });
+
+  test('blocks production registration and refuses a preview URI before connecting when workspaces are enabled', async context => {
     await disconnectDB();
     const previousURI = process.env.MONGODB_URI;
     const previousEnvironment = process.env.VERCEL_ENV;
+    const previousOptIn = process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE;
     process.env.VERCEL_ENV = 'production';
+    process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE = '1';
     process.env.MONGODB_URI = `mongodb://127.0.0.1:${port}/${dbName}_preview`;
     const warnings = context.mock.method(console, 'warn', () => {});
     try {
+      assert.deepEqual((await api('/capabilities')).body, {
+        success: true, data: { workspace: true, registration: false }
+      });
       const registration = await api('/auth/register', { method: 'POST', body: {
         email: 'release-gate@example.test', name: 'Fictional Account', password
       } });
@@ -458,6 +501,8 @@ describe('Phase 6 release gates', () => {
     } finally {
       if (previousEnvironment === undefined) delete process.env.VERCEL_ENV;
       else process.env.VERCEL_ENV = previousEnvironment;
+      if (previousOptIn === undefined) delete process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE;
+      else process.env.SOLARIS_ENABLE_PRODUCTION_WORKSPACE = previousOptIn;
       process.env.MONGODB_URI = previousURI;
       await connectDB(testURI);
     }
