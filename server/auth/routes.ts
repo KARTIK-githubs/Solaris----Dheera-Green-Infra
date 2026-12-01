@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { databaseUnavailable, ensureDbConnected } from '../config/db.js';
+import { releaseCapabilities } from '../config/release.js';
 import {
   accountChanged, actor, clearSessionCookie, publicAccount,
   rateAllowed, requireSession, sessionId, startSession
@@ -11,9 +12,7 @@ export const authRouter = Router();
 
 function credentials(register: boolean): RequestHandler {
   return async (req, res, next) => {
-    const scope = process.env.VERCEL_ENV;
-    if (register && (scope === 'production'
-      || (scope !== 'preview' && (process.env.VERCEL || process.env.NODE_ENV === 'production')))) {
+    if (register && !releaseCapabilities().registration) {
       res.status(403).json({ success: false, error: 'Account registration is currently unavailable.' });
       return;
     }
