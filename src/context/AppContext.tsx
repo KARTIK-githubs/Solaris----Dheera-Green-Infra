@@ -14,7 +14,7 @@ import {
   INITIAL_AUDIT_LOGS 
 } from '../data/mockData';
 import { runAffordabilityOptimiser } from '../utils/optimiserEngine';
-import { apiClient, onApiSessionInvalidated, setApiAccount, type AccountSession } from '../services/apiClient';
+import { apiClient, onApiSessionInvalidated, setApiAccount, type AccountSession, type ReleaseCapabilities } from '../services/apiClient';
 
 export type WorkspaceMode = 'customer' | 'employee';
 
@@ -47,6 +47,7 @@ interface AppContextType {
   session: AccountSession | null;
   isRestoringSession: boolean;
   sessionError: string | null;
+  capabilities: ReleaseCapabilities;
   restoreSession: () => Promise<void>;
   signUp: (name: string, email: string, password: string) => Promise<AuthResult>;
   logIn: (email: string, password: string) => Promise<AuthResult>;
@@ -145,6 +146,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const sessionRevision = useRef(0);
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const [capabilities, setCapabilities] = useState<ReleaseCapabilities>({ workspace: false, registration: false });
   const isAuthenticated = Boolean(session);
   const [workspaceMode, setWorkspaceModeState] = useState<WorkspaceMode>('customer');
   const [currentRole, setCurrentRole] = useState<UserRole>('household');
@@ -354,6 +356,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsRestoringSession(true);
     setSessionError(null);
     const revision = sessionRevision.current;
+    const availability = await apiClient.getCapabilities();
+    const workspace = availability.success === true && availability.data?.workspace === true;
+    setCapabilities({ workspace, registration: workspace && availability.data?.registration === true });
+    if (!workspace) {
+      restoreInFlight.current = false;
+      if (revision === sessionRevision.current) applyAuthSession(null);
+      setIsRestoringSession(false);
+      return;
+    }
     const result = await apiClient.getSession();
     restoreInFlight.current = false;
     if (revision !== sessionRevision.current) {
@@ -557,6 +568,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         session,
         isRestoringSession,
         sessionError,
+        capabilities,
         restoreSession,
         signUp,
         logIn,
