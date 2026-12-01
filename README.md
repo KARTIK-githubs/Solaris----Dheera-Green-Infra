@@ -4,9 +4,15 @@
 
 Solaris is a React and Express application developed through the Dheera Green Infra collaboration in Delhi. It helps explore indicative rooftop sizing, electricity savings and financing alongside role-based enquiries, quotations, installation milestones and maintenance.
 
-> **Release status (December 2026).** Phases 1–5 are on `main`. Phase 6 remains in [draft PR #6](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/pull/6). At `c7faffa`, 66 automated tests, TypeScript, the production build and [GitHub CI](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/actions/runs/46611728301) passed. Hosted MongoDB readiness and public launch remain on hold. See the [release runbook](docs/phase-6.md) and [progress record](REVAMP_PROGRESS.md).
+> **v1.0 release candidate.** [Draft PR #6](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/pull/6) proposes a public planning experience that works without MongoDB. The protected Preview retains authenticated workflows for fictional acceptance tests. The public launch and merge await owner approval. See the [release runbook](docs/phase-6.md) and [progress record](REVAMP_PROGRESS.md).
 
-## What it does
+## v1.0 release scope
+
+The Production default is **portfolio mode**. Use the rooftop assessment, deterministic financing, community allocation simulator, optional NASA POWER lookup, browser-local bill OCR and rule-based explanations without an account. Planning inputs and results stay in memory and reset when you reload.
+
+The customer, employee and administrator workspaces remain implemented for protected Preview and local use. Production portfolio mode hides sign-in, registration, saved assessments, regulatory screening and report export. The server denies account and workspace API requests before they reach MongoDB. Production registration also stays closed when an operator explicitly enables the authenticated workspace.
+
+## Implemented features
 
 | Area | Implemented functionality | Important limitation |
 | --- | --- | --- |
@@ -14,7 +20,7 @@ Solaris is a React and Express application developed through the Dheera Green In
 | Solar resource | Optional NASA POWER climatology lookup | Horizontal irradiation approximates the solar resource. Tilt, orientation and shading require a site assessment |
 | Community planning | Equal and demand-weighted allocations across participating households, subject to capacity and budget constraints | Interconnection and utility billing rules require independent verification |
 | Bill review | Browser-local PNG/JPEG OCR and text-PDF extraction, with user correction and confirmation | Use images or manual entry for scanned PDFs. Raw bills stay in the browser |
-| Advisory | Authenticated, calculation-grounded explanations and staff drafts, with rule-based fallback | Hosted live Groq remains unverified |
+| Advisory | Public rule-based explanations in assessment results. Protected workspaces retain authenticated explanations and staff drafts | Hosted live Groq remains unverified |
 | Operations | MongoDB-backed enquiries, quotation revisions, installation milestones, maintenance, notices and audit history | Hosted end-to-end persistence remains unverified |
 | Documents | Account-scoped metadata and archival | Private file-byte storage and download need an approved provider |
 | Access | Customer/employee/admin sessions, authorization and account isolation | Phase 6 blocks Production signup. Email verification and recovery remain incomplete |
@@ -76,7 +82,7 @@ Bill review follows **select file → extract locally → review/correct → con
 
 ## Release boundaries
 
-The primary Vercel project is `solaris-dheera-green-infra`; `main` is the Production branch. Vercel Authentication must remain enabled for **All Deployments**. The Phase 6 Preview database has not passed a verified hosted readiness test, and the separate Production database issue remains unresolved. Email verification, password recovery, hosted critical workflow tests and backup restoration must be completed before any public onboarding. Vercel reports deployment status. The application reports database health separately through `/api/ready`.
+The primary Vercel project is `solaris-dheera-green-infra`; `main` is the Production branch. Vercel Authentication must remain enabled for **All Deployments**. The protected Preview at `3476a2a` passed the database readiness probe. Production persistence remains unverified. In portfolio mode, `/api/ready` reports that the application is ready with the database disabled. Email verification, password recovery, hosted persistence, data-protection procedures and backup restoration remain prerequisites for public onboarding.
 
 Solar output, tariff, subsidy and financing scenarios are planning estimates. Confirm roof conditions, tariffs, financing terms and current policy independently. Utility approvals and billing decisions remain with the authorized provider.
 
