@@ -55,6 +55,7 @@ export const AssessmentPage: React.FC = () => {
   const moved = useRef(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [confirmedBill, setConfirmedBill] = useState<BillInputs | null>(null);
+  const [sampleVersion, setSampleVersion] = useState(0);
 
   // Persistence State
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -165,6 +166,23 @@ export const AssessmentPage: React.FC = () => {
     setStep(next);
   }
 
+  function loadSampleRoof() {
+    setConfirmedBill(null);
+    setSaveStatus('idle');
+    setSaveFeedback(null);
+    setBillAmount(6850);
+    setTerraceArea(720);
+    setSanctionedLoad(5);
+    setBillInput('6850');
+    setRoofInput('720');
+    setLoadInput('5');
+    setScenarioError('');
+    setResourceError('');
+    updateCurrentUser({ discom: 'BRPL', tariffCategory: 'Domestic', monthlyBillInr: 6850, terraceAreaSqFt: 720, sanctionedLoadKw: 5 });
+    setSampleVersion(version => version + 1);
+    move(5);
+  }
+
   const stepProblem = step === 1 ? inputError(billInput, 1e8)
     : step === 2 ? inputError(roofInput, 1e7) || inputError(loadInput, 1e4)
       : step === 3 ? resourceError : step === 4 ? scenarioError : '';
@@ -186,6 +204,12 @@ export const AssessmentPage: React.FC = () => {
         <h2 ref={heading} tabIndex={-1} className="sol-panel-title sol-step-heading">{steps[step]}</h2>
       </header>
 
+      {!capabilities.workspace && step === 0 && <button type="button" className="sol-button sol-button-outline"
+        onClick={loadSampleRoof}>Try a sample roof</button>}
+      {step === 5 && sampleVersion > 0 && <section className="sol-panel">
+        <p className="text-sm">Fictional Delhi roof: ₹6,850 monthly bill, 720 sq ft of usable roof and 5 kW sanctioned load.
+          At those inputs, the 5 kW sanctioned load limits the design to 5 kWp. Use Previous to explore changes.</p>
+      </section>}
       {step === 0 && <section className="sol-panel grid gap-4 sm:grid-cols-2">
         <label className="sol-field-label">Electricity provider
           <select className="sol-field mt-2" value={currentUser.discom} onChange={event =>
@@ -248,7 +272,7 @@ export const AssessmentPage: React.FC = () => {
         </div>
       </section>}
 
-      <RooftopScenario view={step === 3 ? 'resource' : step === 4 ? 'inputs' : step === 5 ? 'results' : 'hidden'}
+      <RooftopScenario key={sampleVersion} view={step === 3 ? 'resource' : step === 4 ? 'inputs' : step === 5 ? 'results' : 'hidden'}
         monthlyKwh={calculation.monthlyConsumptionKwh} roofSqFt={terraceArea} loadLimitKw={sanctionedLoad}
         confirmedTariff={confirmedBill?.tariffInr} onValidationChange={setScenarioError} onResourceValidationChange={setResourceError} />
 
@@ -309,7 +333,11 @@ export const AssessmentPage: React.FC = () => {
         </section>
       )}
 
-      {/* Hero Recommendation Tile (Engineered High-Contrast Forest Green) */}
+      <details className="sol-disclosure space-y-4">
+        <summary className="cursor-pointer font-semibold">Standard Delhi NCR estimate</summary>
+        <p className="text-sm">Uses your roof, sanctioned load and electricity usage with a fixed annual yield of
+          {' '}{ENGINEERING_ASSUMPTIONS.effectiveAnnualYieldKwhPerKwp.toLocaleString('en-IN')} kWh per kWp and an illustrative
+          subsidy assumption. Use the configured estimate above for the subsidy and generation assumptions you entered.</p>
       <div className="sol-work-heading space-y-4">
         
         {/* Top Header Row */}
@@ -317,7 +345,7 @@ export const AssessmentPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="text-[#D9822B] text-[22px]"><PanelsTopLeft size={22} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
             <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#A3D0C4]">
-              Recommended Plant Specification
+              Standard system sizing
             </span>
           </div>
           <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded border ${
@@ -396,7 +424,7 @@ export const AssessmentPage: React.FC = () => {
           </div>
           <div className="flex items-center justify-between text-[10px] font-mono text-[#A3D0C4]">
             <span>DERC Modelled Avoided Carbon: ~{calculation.co2OffsetTonsPerYear} Metric Tons CO₂ / year</span>
-            <span>PM Surya Ghar Subsidy Applied: ₹{calculation.subsidyInr.toLocaleString('en-IN')}</span>
+            <span>Illustrative subsidy applied: ₹{calculation.subsidyInr.toLocaleString('en-IN')}</span>
           </div>
         </div>
 
@@ -601,6 +629,8 @@ export const AssessmentPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      </details>
 
       {/* Navigation & Action Footer Deck */}
       {capabilities.workspace && <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
