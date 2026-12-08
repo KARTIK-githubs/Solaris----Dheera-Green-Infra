@@ -40,7 +40,7 @@ export function validateBillFile(bytes: Uint8Array, declaredMime: string): BillF
 }
 
 const tariff = /(?:energy\s+tariff|tariff\s+rate|rate\s+per\s+(?:unit|kwh))\s*[:=]?\s*(?:rs\.?|inr|₹)?\s*(\d+(?:\.\d+)?)\s*(?:\/\s*(?:unit|kwh)\b|per\s+(?:unit|kwh)\b)/i;
-const consumption = /(?:units\s+consumed|consumption|(?:billed\s+)?energy\s+consumed)\s*(?:\(\s*kwh\s*\))?\s*[:=]?\s*([\d,]+(?:\.\d+)?)\s*(?:kwh|units)\b/i;
+const consumption = /(?:(?:units\s+(?:consumed|billed)|consumption|(?:billed\s+)?energy\s+consumed)\s*[:=]?\s*([\d,]+(?:\.\d+)?)\s*(?:kwh|units)\b|(?:units\s+(?:consumed|billed)|consumption|(?:billed\s+)?energy\s+consumed)\s*\(\s*kwh\s*\)\s*[:=]?\s*([\d,]+(?:\.\d+)?)(?![\d,.]))/i;
 const billAmount = /(?:total\s+(?:bill\s+)?amount\s+(?:due|payable)|amount\s+payable|total\s+bill\s+amount)\s*[:=]?\s*(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d+)?)(?![\d,.])/i;
 const load = /(?:sanctioned|connected)\s+load\s*[:=]?\s*(\d+(?:\.\d+)?)\s*k\s*w\b/i;
 const period = /(?:billing|bill)\s+period\s*[:=]?\s*(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{2,4})\s*(?:to|–|—|\s-\s)\s*(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{2,4})/i;
@@ -70,7 +70,7 @@ export function extractBill(text: string): BillReview {
     if (range) candidates.billingPeriod.add(`${range[1]} to ${range[2]}`);
     for (const [key, pattern] of [['monthlyKwh', consumption], ['billInr', billAmount], ['tariffInr', tariff], ['loadKw', load]] as const) {
       for (const match of line.matchAll(new RegExp(pattern.source, 'gi'))) {
-        const value = numeric(match[1], maxValues[key]);
+        const value = numeric(match[1] ?? match[2], maxValues[key]);
         if (value !== undefined) candidates[key].add(String(value));
       }
     }
