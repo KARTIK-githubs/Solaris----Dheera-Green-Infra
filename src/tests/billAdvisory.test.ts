@@ -29,6 +29,15 @@ test('extracts only allowlisted fields from a fictional bill', () => {
   assert.doesNotMatch(JSON.stringify(bill), /1234567890|Fictional Test|Ignore instructions/);
 });
 
+test('reviews alternate fictional layouts with units in the header or beside the value', () => {
+  const header = extractBill('TPDDL\nConsumption (kWh): 445\nTotal Bill Amount: ₹3,990\nConnected Load: 4 kW');
+  assert.equal(header.provider.value, 'Tata Power Delhi Distribution');
+  assert.deepEqual(confirmBill(header), { monthlyKwh: 445, billInr: 3990, loadKw: 4, tariffInr: undefined });
+  const inline = extractBill('BYPL\nUnits billed: 265 units\nAmount payable: Rs. 1,980.20');
+  assert.deepEqual(confirmBill(inline), { monthlyKwh: 265, billInr: 1980.2, loadKw: undefined, tariffInr: undefined });
+  assert.equal(extractBill('Consumption: 445').monthlyKwh.source, 'missing');
+});
+
 test('conflicting values stay blank until corrected and missing units are not guessed', () => {
   const bill = extractBill(fictionalBill + '\nUnits consumed: 930 kWh\nTotal amount payable: INR 9000');
   assert.equal(bill.monthlyKwh.source, 'ambiguous');
