@@ -1,91 +1,344 @@
+
 # Solaris
 
-**Rooftop and community solar planning, with a customer-to-installation workflow.**
+A full-stack solar feasibility and management application adapted and extended during my internship at Dheera Green Infra, Delhi.
 
-Solaris is a React and Express application developed through the Dheera Green Infra collaboration in Delhi. It helps explore indicative rooftop sizing, electricity savings and financing alongside role-based enquiries, quotations, installation milestones and maintenance.
+Solaris provides rooftop and community solar assessments, financial projections, electricity bill analysis and customer-to-installation management workflows.
 
-> **v1.0 portfolio demo.** [Try the rooftop calculator](https://solaris-dheera-green-infra.vercel.app/#/assessment) with sample inputs. The [release PR](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/pull/6) merged on December 1, 2026. The hosted demo offers planning tools. See the [release runbook](docs/phase-6.md) and [progress record](REVAMP_PROGRESS.md) for workspace verification and deployment details.
+**Live Demo:** [Solaris](https://solaris-dheera-green-infra.vercel.app/#/assessment)
 
-## v1.0 release scope
+## About the Project
 
-The Production default is **portfolio mode**. Use the rooftop assessment, deterministic financing, community allocation simulator, optional NASA POWER lookup, browser-local bill OCR and rule-based explanations without an account. Planning inputs and results stay in memory and reset when you reload.
+Installing a solar power system involves several decisions, including system capacity, available rooftop space, electricity consumption, installation costs, subsidies and financing.
 
-The customer, employee and administrator workspaces remain implemented for protected Preview and local use. Production portfolio mode hides sign-in, registration, saved assessments, regulatory screening and report export. The server denies account and workspace API requests before they reach MongoDB. Production registration also stays closed when an operator explicitly enables the authenticated workspace.
+Solaris brings these factors together in a single application. It helps users estimate suitable solar system configurations, understand potential electricity savings and compare financial scenarios before proceeding with an installation.
 
-## Implemented features
+The application also includes customer, employee and administrator workspaces for managing enquiries, quotations, installation progress and maintenance requests.
 
-| Area | Implemented functionality | Important limitation |
-| --- | --- | --- |
-| Solar feasibility | Deterministic sizing, generation estimates and rooftop financial scenarios (EMI, NPV, IRR, payback) | Planning estimates require independent engineering and financial review |
-| Solar resource | Optional NASA POWER climatology lookup | Horizontal irradiation approximates the solar resource. Tilt, orientation and shading require a site assessment |
-| Community planning | Equal and demand-weighted allocations across participating households, subject to capacity and budget constraints | Interconnection and utility billing rules require independent verification |
-| Bill review | Browser-local PNG/JPEG OCR and text-PDF extraction, with user correction and confirmation | Use images or manual entry for scanned PDFs. Raw bills stay in the browser |
-| Advisory | Public rule-based explanations in assessment results. Protected workspaces retain authenticated explanations and staff drafts | Hosted live Groq remains unverified |
-| Operations | MongoDB-backed enquiries, quotation revisions, installation milestones, maintenance, notices and audit history | Hosted end-to-end persistence remains unverified |
-| Documents | Account-scoped metadata and archival | Private file-byte storage and download need an approved provider |
-| Access | Customer/employee/admin sessions, authorization and account isolation | Phase 6 blocks Production signup. Email verification and recovery remain incomplete |
+## Screenshots
 
-Illustrative views use synthetic monitoring data and fictional customer figures. Utility approval and installation outcomes require separate verification.
+### Landing Page
 
-## Local screenshots
+![Solaris Landing Page](solaris-local-landing.webp)
 
-Captured from the local build. The rooftop image is illustrative and the assessment uses fictional inputs.
+### Rooftop Solar Assessment
 
-![Solaris landing page with a link to the rooftop feasibility calculator](solaris-local-landing.webp)
+![Solaris Assessment](solaris-local-assessment.webp)
 
-![Guided rooftop assessment results with estimated capacity, payback and projected cash flow](solaris-local-assessment.webp)
+Screenshots were captured from the local application using illustrative inputs.
 
-## Tech stack
+## Features
 
-React 19 · TypeScript · Vite · Tailwind CSS 4 · Express · Mongoose/MongoDB · Tesseract.js · PDF.js · NASA POWER · optional Groq · Vercel.
+### Rooftop Solar Planning
 
-The solar and financial engines calculate results deterministically. The optional server-side Groq integration selects a focus from a fixed list. Solaris generates the explanation and figures from its own logic.
+- Solar system capacity estimation.
+- Rooftop area and electricity consumption analysis.
+- Estimated annual electricity generation.
+- Installation cost and subsidy calculations.
+- Electricity bill savings projections.
+- Solar investment payback estimation.
+- Location-based solar resource data through NASA POWER.
 
-## Run locally
+### Financial Analysis
 
-Requirements: Node.js 24 and npm. MongoDB is required for stored accounts and business workflows.
+- Upfront investment estimation.
+- Loan and EMI calculations.
+- Long-term cash flow projections.
+- Net Present Value (NPV).
+- Internal Rate of Return (IRR).
+- Comparison of financial scenarios.
+
+### Community Solar
+
+- Solar planning for residential societies and shared rooftops.
+- Capacity and budget-based system sizing.
+- Equal and demand-weighted electricity allocation.
+- Household-level financial projections.
+- Shared solar feasibility assessment.
+
+### Electricity Bill Analysis
+
+- Electricity bill image upload.
+- Text extraction using Tesseract.js.
+- Text-based PDF extraction using PDF.js.
+- Manual review and correction of extracted information.
+- Application of confirmed bill details to solar assessments.
+
+Bill processing takes place directly in the browser without sending uploaded bills to an external OCR service.
+
+### Business Workflows
+
+- Customer registration and authentication.
+- Role-based customer, employee and administrator workspaces.
+- Customer enquiries and assessment management.
+- Quotation creation and revision.
+- Employee assignment.
+- Installation milestone tracking.
+- Maintenance and support requests.
+- Activity and audit history.
+
+These workflows require a configured backend and database and are not enabled in the hosted portfolio demo.
+
+## How It Works
+
+The user begins by entering electricity consumption, rooftop details, location and financial preferences.
+
+The solar calculation engine uses these inputs to estimate a suitable system capacity and potential electricity generation.
+
+The financial engine then evaluates installation costs, subsidy assumptions, electricity savings and financing options.
+
+Users can review the estimated results and compare different scenarios before making a decision.
+
+```mermaid
+flowchart TD
+    A["User Inputs"] --> B["Solar Feasibility Engine"]
+    B --> C["System Capacity and Generation"]
+    C --> D["Financial Analysis"]
+    D --> E["Cost and Savings Estimates"]
+    E --> F["Payback and Cash Flow"]
+    F --> G["Assessment Results"]
+    G --> H["Customer Enquiry"]
+    H --> I["Quotation and Installation"]
+```
+
+The enquiry and installation stages are available through authenticated workspaces.
+
+## Solar Calculation Engine
+
+Solaris uses deterministic calculations rather than relying on generative AI for numerical results.
+
+The calculation engine considers factors such as:
+
+- Monthly electricity consumption.
+- Available rooftop area.
+- Solar irradiation.
+- System capacity constraints.
+- Electricity tariff assumptions.
+- Installation and maintenance costs.
+- Subsidy and financing assumptions.
+
+NASA POWER data can be used to obtain location-based solar irradiation estimates. The application also supports fallback inputs when external solar resource data is unavailable.
+
+The financial calculations help users understand the estimated costs and returns associated with a solar installation.
+
+Actual generation and savings depend on site conditions, equipment efficiency, shading, electricity tariffs and other external factors.
+
+## AI and Advisory
+
+Solaris includes an advisory component that explains assessment results using calculated values and predefined rules.
+
+An optional server-side Groq integration is implemented for protected workflows. The core application does not depend on an AI API to perform solar or financial calculations.
+
+This keeps numerical results consistent and allows the planning tools to function without an external AI service.
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A["React Frontend"] --> B["Solar and Financial Engines"]
+    A --> C["Browser-local OCR"]
+    B --> D["NASA POWER"]
+    A --> E["Express API"]
+    E --> F["Authentication and Authorization"]
+    F --> G["Business Workflows"]
+    G --> H["MongoDB"]
+    E --> I["Optional Groq Integration"]
+```
+
+The planning tools run without requiring an account or database connection in portfolio mode.
+
+The Express backend handles authentication, authorization and persistent business workflows when the authenticated application is enabled.
+
+## Tech Stack
+
+| Component | Technology |
+|---|---|
+| Frontend | React 19, TypeScript |
+| Styling | Tailwind CSS |
+| Build Tool | Vite |
+| Backend | Node.js, Express |
+| Database | MongoDB, Mongoose |
+| Image OCR | Tesseract.js |
+| PDF Processing | PDF.js |
+| Solar Resource Data | NASA POWER |
+| Advisory | Rule-based logic, optional Groq |
+| Testing | Node.js test runner |
+| Deployment | Vercel |
+
+## Running Locally
+
+### Prerequisites
+
+- Node.js 24
+- npm
+- Git
+- MongoDB for authenticated workflows
+
+### Installation
+
+Clone the repository:
+
+```bash
+git clone https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra.git
+cd Solaris----Dheera-Green-Infra
+```
+
+Install dependencies:
 
 ```bash
 npm ci --legacy-peer-deps
+```
+
+Create a local environment file.
+
+For Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+For Linux or macOS:
+
+```bash
 cp .env.example .env
+```
+
+Configure the required environment variables using `.env.example` as a reference.
+
+MongoDB is required for account storage and persistent business workflows. The optional Groq API key is not required for rule-based advisory features.
+
+Start the frontend and backend:
+
+```bash
 npm run dev:all
 ```
 
-In Windows Command Prompt, use `copy .env.example .env`. In PowerShell, use `Copy-Item .env.example .env`. The frontend runs on port 3000 and the API defaults to port 5000. Set `MONGODB_URI` privately for local database access. The rule-based advisory works without `GROQ_API_KEY`. Keep credentials out of version control. See the [Phase 1 guide](docs/phase-1.md) for setup and staff provisioning.
+Default local addresses:
 
-### Verify
+- Frontend: http://localhost:3000
+- Backend: http://localhost:5000
 
-Start a disposable MongoDB instance on `127.0.0.1:27017` for the backend and API suites. Run `npm test` by itself for the database-independent calculator, bill extraction and advisory tests.
+Keep API keys, database credentials and other secrets out of version control.
+
+## Testing
+
+Run the calculator, bill extraction and advisory tests:
+
+```bash
+npm test
+```
+
+Run TypeScript checks:
 
 ```bash
 npm run lint
+```
+
+Run the complete test suite:
+
+```bash
 npm run test:all
+```
+
+The backend and API test suites require a disposable local MongoDB instance.
+
+Create a production build:
+
+```bash
 npm run build
 ```
 
-The [progress record](REVAMP_PROGRESS.md) distinguishes local, CI and hosted verification.
+Preview the production build:
 
-## Walkthrough with fictional data
+```bash
+npm run preview
+```
 
-Start with the public assessment. For authenticated features, use fictional accounts on a disposable local database. Create an assessment, submit an enquiry, review a quotation, follow installation milestones and open a maintenance request. Provision employee and administrator roles through the documented backend process.
+## Project Structure
 
-Bill review follows **select file → extract locally → review/correct → confirm → apply inputs**. Saving an assessment is a separate action.
+```text
+Solaris/
+├── src/                 # Frontend and calculation logic
+│   ├── tests/           # Calculator and advisory tests
+│   └── ...
+├── server/              # Express backend
+│   ├── tests/           # Backend and API tests
+│   ├── seed/            # Demonstration data
+│   └── ...
+├── docs/                # Technical documentation
+├── .env.example         # Environment configuration
+├── package.json
+├── REVAMP_PROGRESS.md
+└── README.md
+```
 
-## Project documentation
+## Hosted Demo
 
-- [Phase 1 — Authentication and access](docs/phase-1.md)
-- [Phase 2 — Solar and finance methodology](docs/phase-2.md)
-- [Phase 3 — Browser-local OCR and advisory](docs/phase-3.md)
-- [Phase 4 — Business workflows](docs/phase-4.md)
-- [Phase 5 — UI and accessibility](docs/phase-5.md)
-- [Phase 6 — Release runbook and gates](docs/phase-6.md)
+The hosted application currently runs in portfolio mode.
 
-## Release boundaries
+Available features include:
 
-The primary Vercel project is `solaris-dheera-green-infra`; `main` is the Production branch. See the release runbook for deployment access controls. The protected Preview at `3476a2a` passed the database readiness probe. Production persistence remains unverified. In portfolio mode, `/api/ready` reports that the application is ready with the database disabled. Email verification, password recovery, hosted persistence, data-protection procedures and backup restoration remain prerequisites for public onboarding.
+- Rooftop solar assessment.
+- Solar generation and financial projections.
+- Community solar allocation.
+- Electricity bill extraction and review.
+- Rule-based assessment explanations.
 
-Solar output, tariff, subsidy and financing scenarios are planning estimates. Confirm roof conditions, tariffs, financing terms and current policy independently. Utility approvals and billing decisions remain with the authorized provider.
+The demo supports illustrative inputs and does not require a customer account.
 
-## Credits
+Assessment inputs and results are not permanently stored in portfolio mode.
 
-The original Solaris engine was developed by **Aryan Das, Ayush Bhatt and Priyal Choudhary**. **Kartik Aggarwal** adapted and extended the project through work with Dheera Green Infra. The [original team repository](https://github.com/aryandas2911/Solaris), [team prototype on Kartik’s GitHub](https://github.com/KARTIK-githubs/Solaris) and commit history preserve the project’s origins and contributor record.
+Authenticated workspaces, saved assessments and persistent customer operations remain available for configured local and protected environments.
+
+The hosted application may require Vercel deployment access.
+
+## Documentation
+
+Additional technical documentation is available in the repository:
+
+- [Authentication and Access Control](docs/phase-1.md)
+- [Solar and Financial Calculations](docs/phase-2.md)
+- [OCR and Advisory](docs/phase-3.md)
+- [Business Workflows](docs/phase-4.md)
+- [User Interface and Accessibility](docs/phase-5.md)
+- [Deployment and Release](docs/phase-6.md)
+- [Development Progress](REVAMP_PROGRESS.md)
+
+## Limitations
+
+Solaris is a solar planning and decision-support application, not a substitute for a professional site survey or engineering assessment.
+
+- Solar generation depends on roof orientation, shading and local weather conditions.
+- Electricity tariffs and subsidy assumptions require independent verification.
+- Financial projections are estimates and do not guarantee investment returns.
+- Community solar arrangements depend on applicable utility and regulatory requirements.
+- OCR results require user review before being applied to calculations.
+- Scanned PDFs may require image upload or manual entry.
+- Hosted database persistence and live AI integration have not been fully verified.
+
+Production customer onboarding remains disabled in the portfolio deployment.
+
+## Future Improvements
+
+- More detailed roof orientation and shading analysis.
+- Updated regional tariff and subsidy datasets.
+- Integration with verified installation and equipment pricing.
+- Improved account recovery and email verification.
+- Secure document storage for authenticated customers.
+- Further validation using real installation data.
+
+## Sustainability
+
+The project aligns with the following United Nations Sustainable Development Goals:
+
+- SDG 7 — Affordable and Clean Energy
+- SDG 11 — Sustainable Cities and Communities
+- SDG 13 — Climate Action
+
+## Project Background
+
+Solaris was adapted and extended during my internship at Dheera Green Infra, Delhi.
+
+The internship work focused on solar feasibility analysis, financial modelling, full-stack application development, electricity bill processing and business workflow management.
+
+The original project contributions are preserved in the repository history.
