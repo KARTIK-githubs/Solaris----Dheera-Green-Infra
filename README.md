@@ -4,7 +4,7 @@
 
 Solaris is a React and Express application developed through the Dheera Green Infra collaboration in Delhi. It helps explore indicative rooftop sizing, electricity savings and financing alongside role-based enquiries, quotations, installation milestones and maintenance.
 
-> **v1.0 release candidate.** [Draft PR #6](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/pull/6) proposes a public planning experience that works without MongoDB. The protected Preview retains authenticated workflows for fictional acceptance tests. The public launch and merge await owner approval. See the [release runbook](docs/phase-6.md) and [progress record](REVAMP_PROGRESS.md).
+> **v1.0 portfolio demo.** [Try the rooftop calculator](https://solaris-dheera-green-infra.vercel.app/#/assessment) with sample inputs. The [release PR](https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra/pull/6) merged on December 1, 2026. The hosted demo offers planning tools. See the [release runbook](docs/phase-6.md) and [progress record](REVAMP_PROGRESS.md) for workspace verification and deployment details.
 
 ## v1.0 release scope
 
@@ -82,7 +82,7 @@ Bill review follows **select file → extract locally → review/correct → con
 
 ## Release boundaries
 
-The primary Vercel project is `solaris-dheera-green-infra`; `main` is the Production branch. Vercel Authentication must remain enabled for **All Deployments**. The protected Preview at `3476a2a` passed the database readiness probe. Production persistence remains unverified. In portfolio mode, `/api/ready` reports that the application is ready with the database disabled. Email verification, password recovery, hosted persistence, data-protection procedures and backup restoration remain prerequisites for public onboarding.
+The primary Vercel project is `solaris-dheera-green-infra`; `main` is the Production branch. See the release runbook for deployment access controls. The protected Preview at `3476a2a` passed the database readiness probe. Production persistence remains unverified. In portfolio mode, `/api/ready` reports that the application is ready with the database disabled. Email verification, password recovery, hosted persistence, data-protection procedures and backup restoration remain prerequisites for public onboarding.
 
 Solar output, tariff, subsidy and financing scenarios are planning estimates. Confirm roof conditions, tariffs, financing terms and current policy independently. Utility approvals and billing decisions remain with the authorized provider.
 
