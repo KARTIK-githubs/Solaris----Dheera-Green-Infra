@@ -161,13 +161,13 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTa
       </>}
       {view !== 'resource' && inputError && <p role="alert" className="sol-form-error">{inputError}</p>}
       {view === 'results' && model && <>
-        <h3 className="sol-panel-title">Financial scenario</h3>
-        <p className="text-sm">Irradiation source: {resource ? 'NASA POWER horizontal climatology' : 'Manual assumption'}. Estimates depend on the financial inputs chosen in the previous step.</p>
+        <h3 className="sol-panel-title">Your configured estimate</h3>
+        <p className="text-sm">Irradiation source: {resource ? 'NASA POWER horizontal climatology' : 'Manual assumption'}. Uses your irradiation, performance ratio, tariff, and financing inputs. The subsidy below reflects your eligibility selection.</p>
         <dl className="grid grid-cols-2 gap-3 rounded bg-white p-3 text-sm sm:grid-cols-3">
           {([
             ['Annual demand', `${number(model.annualDemandKwh)} kWh`], ['Recommended capacity', `${number(model.capacityKwp)} kWp`],
             ['Roof required', `${number(model.requiredRoofSqFt)} sq ft`], ['Year-one generation estimate', `${number(model.firstYearGenerationKwh)} kWh`],
-            ['Installation / subsidy', `${money(model.installationInr)} / ${money(model.subsidyAppliedInr)}`],
+            ['Installation cost', money(model.installationInr)], ['Subsidy applied', money(model.subsidyAppliedInr)],
             ['Net investment / upfront', `${money(model.netInvestmentInr)} / ${money(model.upfrontInr)}`],
             ['Loan principal / EMI', `${money(model.loanPrincipalInr)} / ${money(model.emiInr)} per month`],
             ['Simple payback', years(model.simplePaybackYears)], ['Cash-flow break-even', years(model.breakEvenYears)],
