@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Types } from 'mongoose';
 import type { CookieOptions, Request, RequestHandler, Response } from 'express';
 import { databaseUnavailable, ensureDbConnected } from '../config/db.js';
+import type { PlanningPreferences } from '../../src/types/index.js';
 import { Account, RateWindow, Session, type AccountRole } from './models.js';
 
 const cookieName = 'solaris_session';
@@ -16,10 +17,10 @@ function cookieOptions(): CookieOptions {
   };
 }
 
-type StoredAccount = { _id: Types.ObjectId; name: string; email: string; role: AccountRole };
+type StoredAccount = { _id: Types.ObjectId; name: string; email: string; role: AccountRole; planningPreferences?: PlanningPreferences | null };
 
 export function publicAccount(account: StoredAccount) {
-  return { id: String(account._id), name: account.name, email: account.email, role: account.role };
+  return { id: String(account._id), name: account.name, email: account.email, role: account.role, planningPreferences: account.planningPreferences ?? undefined };
 }
 
 type Principal = ReturnType<typeof publicAccount>;
