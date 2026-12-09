@@ -34,7 +34,7 @@ const previewPaths = new Set(['/dashboard-preview', '/installation', '/performan
 
 const RouterView: React.FC = () => {
   const { currentPath, isAuthenticated, navigateTo, currentUser, isAiModalOpen, setIsAiModalOpen, session, isRestoringSession, sessionError, restoreSession, capabilities } = useApp();
-  const isPlanningTool = currentPath === '/assessment' || currentPath === '/community-simulator';
+  const isPlanningTool = currentPath === '/assessment' || currentPath === '/community-simulator' || currentPath === '/regulations';
   const isAccountEntry = currentPath === '/login' || currentPath === '/signup';
   const isPublicPath = currentPath === '/' || isAccountEntry || isPlanningTool;
   const needsOnboarding = currentUser?.needsOnboarding === true;
@@ -155,7 +155,7 @@ const RouterView: React.FC = () => {
     }
   };
 
-  const showAppShell = capabilities.workspace && isAuthenticated && (!isPublicPath || currentPath === '/assessment');
+  const showAppShell = capabilities.workspace && isAuthenticated && (!isPublicPath || currentPath === '/assessment' || currentPath === '/regulations');
   const requiresSession = !isPublicPath;
   let content: React.ReactNode;
   if ((requiresSession || isAccountEntry) && isRestoringSession) {

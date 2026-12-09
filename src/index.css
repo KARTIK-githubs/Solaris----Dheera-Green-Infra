@@ -162,7 +162,7 @@
 .sol-landing, .sol-auth { background: var(--sol-canvas); color: var(--sol-ink); }
 .sol-brand { display: inline-flex; gap: .65rem; align-items: center; text-align: left; color: var(--sol-ink); min-height: 44px; }
 .sol-brand-icon, .sol-feature-icon { display: inline-grid; place-items: center; flex: none; width: 2.55rem; height: 2.55rem; border-radius: .75rem; }
-.sol-brand-icon { background: var(--sol-green); color: var(--sol-gold); }
+.sol-brand-icon { background: #fff; border: 1px solid var(--sol-line); object-fit: contain; padding: .2rem; }
 .sol-brand-word { font: 800 1.38rem/1.06 var(--font-headline); letter-spacing: -.065em; }
 .sol-brand-word small { display: block; margin-top: .2rem; font: 600 .69rem/1.15 var(--font-body); letter-spacing: 0; color: var(--sol-muted); }
 .sol-public-header { border-bottom: 1px solid var(--sol-line); }
