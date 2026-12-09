@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Router, type RequestHandler, type Response } from 'express';
+import { raw, Router, type RequestHandler, type Response } from 'express';
 import { Types } from 'mongoose';
 import { actor, limitAccountOperation, requireRole } from '../auth/access.js';
 import { Account } from '../auth/models.js';
@@ -254,7 +254,7 @@ function projectView(lead: LeadDocument, account: Principal) {
     history: project.events.map(item => ({ message: item.message, at: item.at, ...(account.role !== 'customer' && { actorId: item.actorId }) })),
     documents: lead.documents?.filter(item => !item.archivedAt).map(item => ({
       id: String(item._id), kind: item.kind, name: item.name, mime: item.mime, size: item.size,
-      createdAt: item.createdAt, canArchive: account.role === 'admin' || item.authorId.equals(account.id)
+      createdAt: item.createdAt, hasFile: item.hasFile === true, canArchive: account.role === 'admin' || item.authorId.equals(account.id)
     })) ?? [],
     ...(account.role !== 'customer' && { employeeId: String(project.employeeId), version: lead.version })
   };
@@ -387,6 +387,60 @@ operationsRouter.post(documentPath, limitAccountOperation('project-document', 12
   return updated ? success(res, projectView(updated, account), 201) : fail(res, 404, 'Installation not found.');
 }));
 
+const fileMimes = Object.keys(documentExtensions);
+const maxDocumentBytes = 2 * 1024 * 1024;
+
+operationsRouter.post(documentPath + '/files', limitAccountOperation('project-document', 12),
+  raw({ type: fileMimes, limit: maxDocumentBytes, inflate: false }),
+  endpoint(async (req, res) => {
+    if (!oid(req.params.id)) return fail(res, 404, 'Installation not found.');
+    const mime = req.get('Content-Type')?.split(';', 1)[0] ?? '';
+    const content = req.body;
+    if (!fileMimes.includes(mime) || !Buffer.isBuffer(content)) return fail(res, 415, 'Choose a PDF, PNG or JPEG.');
+    const signatures: Record<string, string> = { 'application/pdf': '255044462d', 'image/png': '89504e470d0a1a0a', 'image/jpeg': 'ffd8ff' };
+    if (!content.subarray(0, 8).toString('hex').startsWith(signatures[mime])) return fail(res, 400, 'The file does not match its declared type.');
+
+    let metadata: unknown;
+    try {
+      metadata = JSON.parse(decodeURIComponent(req.get('X-Solaris-Document') ?? ''));
+    } catch {
+      return fail(res, 400, 'Enter a filename and document category.');
+    }
+    if (!onlyKeys(metadata, ['name', 'kind']) || !documentKinds.some(kind => metadata.kind === kind)
+      || !text(metadata.name, 160) || /[\\/\p{C}]/u.test(metadata.name) || !documentExtensions[mime].test(metadata.name.trim())) {
+      return fail(res, 400, 'Enter a valid filename and document category.');
+    }
+    const account = actor(res);
+    if (account.role === 'customer' && metadata.kind !== 'project') return fail(res, 403, 'Choose the project document category.');
+    const access = projectFilter(req.params.id, account);
+    const item = { name: metadata.name.trim(), kind: metadata.kind, mime, size: content.length, content, hasFile: true, authorId: account.id, createdAt: new Date() };
+    // Size is bounded atomically even when uploads race on the same installation.
+    const updated = await Lead.findOneAndUpdate({
+      ...access,
+      $expr: { $lt: [{ $size: { $filter: {
+        input: { $ifNull: ['$documents', []] }, as: 'item', cond: { $eq: ['$$item.hasFile', true] }
+      } } }, 4] }
+    }, { $push: { documents: item }, $inc: { version: 1 } }, { returnDocument: 'after', runValidators: true });
+    if (updated) return success(res, projectView(updated, account), 201);
+    if (!await Lead.exists(access)) return fail(res, 404, 'Installation not found.');
+    return fail(res, 409, 'This installation already has four files. Archive a file before uploading another.');
+  }));
+
+operationsRouter.get(documentPath + '/:documentId/file', limitAccountOperation('project-download', 30), endpoint(async (req, res) => {
+  if (!oid(req.params.id) || !oid(req.params.documentId)) return fail(res, 404, 'Document file not found.');
+  const account = actor(res);
+  const [result] = await Lead.aggregate<{ item: { name: string; content: Uint8Array | { buffer: Uint8Array } } }>([
+    { $match: { _id: new Types.ObjectId(req.params.id), project: { $exists: true }, ...aggregateScope(scope(account, true)) } },
+    { $unwind: '$documents' },
+    { $match: { 'documents._id': new Types.ObjectId(req.params.documentId), 'documents.archivedAt': { $exists: false }, 'documents.hasFile': true } },
+    { $project: { _id: 0, item: { name: '$documents.name', content: '$documents.content' } } }
+  ]);
+  if (!result?.item.content) return fail(res, 404, 'Document file not found.');
+  const value = result.item.content;
+  const bytes = Buffer.isBuffer(value) ? value : Buffer.from(value instanceof Uint8Array ? value : value.buffer);
+  return res.attachment(result.item.name).type('application/octet-stream').send(bytes);
+}));
+
 operationsRouter.patch(documentPath + '/:documentId', limitAccountOperation('project-document', 12), endpoint(async (req, res) => {
   if (!oid(req.params.id) || !oid(req.params.documentId)) return fail(res, 404, 'Document metadata not found.');
   if (!onlyKeys(req.body, ['action']) || req.body.action !== 'archive') return fail(res, 400, 'Choose the archive action.');
@@ -395,7 +449,7 @@ operationsRouter.patch(documentPath + '/:documentId', limitAccountOperation('pro
     { ...projectFilter(req.params.id, account), documents: { $elemMatch: {
       _id: req.params.documentId, archivedAt: { $exists: false }, ...(account.role !== 'admin' && { authorId: account.id })
     } } },
-    { $set: { 'documents.$.archivedAt': new Date() }, $inc: { version: 1 } },
+    { $set: { 'documents.$.archivedAt': new Date(), 'documents.$.hasFile': false }, $unset: { 'documents.$.content': '' }, $inc: { version: 1 } },
     { returnDocument: 'after', runValidators: true }
   );
   return updated ? success(res, projectView(updated, account)) : fail(res, 404, 'Document metadata not found.');
