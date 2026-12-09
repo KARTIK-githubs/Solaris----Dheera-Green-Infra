@@ -227,6 +227,7 @@ describe('Phase 1 API', () => {
       method: 'PATCH', cookie: employeeCookie, body: { status: 'withdrawn' }
     })).code, 200);
     assert.equal((await api('/community/reset', { method: 'POST', cookie: adminCookie })).code, 410);
+    assert.equal((await api('/community/preview-fixture', { method: 'POST', cookie: adminCookie })).code, 403);
 
     assert.equal((await api('/audit-logs', { cookie: employeeCookie })).code, 403);
     assert.equal((await api('/audit-logs', { cookie: adminCookie })).code, 200);
@@ -340,6 +341,24 @@ describe('Phase 1 API', () => {
       assert.equal(mongoose.connection.readyState, 0);
       await connectDB(`mongodb://127.0.0.1:${port}/${dbName}_preview`);
       assert.equal(mongoose.connection.name, dbName + '_preview');
+      const previewAdmin = await register('preview-fixture-admin@example.test');
+      await Account.updateOne({ _id: previewAdmin.id }, { role: 'admin' });
+      const previewCustomer = await register('preview-fixture-customer@example.test');
+      const seed = (cookie: string) => api('/community/preview-fixture', { method: 'POST', cookie });
+      assert.equal((await seed(previewCustomer.cookie)).code, 403);
+      assert.equal((await api('/community', { cookie: previewAdmin.cookie })).code, 404);
+      const seeded = await seed(previewAdmin.cookie);
+      assert.equal(seeded.code, 200);
+      assert.deepEqual(seeded.body.data, { projectSeeded: true, membersSeeded: 20 });
+      const roster = (await api('/community', { cookie: previewAdmin.cookie })).body.data;
+      assert.equal(roster.project.isSynthetic, true);
+      assert.equal(roster.members.length, 20);
+      assert(roster.members.every((member: { isSynthetic: boolean }) => member.isSynthetic));
+      const memberPath = '/community/members/' + roster.members[0].memberId + '/status';
+      assert.equal((await api(memberPath, { method: 'PATCH', cookie: previewAdmin.cookie, body: { status: 'withdrawn' } })).code, 200);
+      assert.deepEqual((await seed(previewAdmin.cookie)).body.data, { projectSeeded: false, membersSeeded: 0 });
+      const loaded = (await api('/community', { cookie: previewAdmin.cookie })).body.data;
+      assert.equal(loaded.members[0].status, 'withdrawn');
       await mongoose.connection.dropDatabase();
       const origin = await api('/health', {
         method: 'OPTIONS', headers: { Origin: 'https://solaris-branch.example.test' }
