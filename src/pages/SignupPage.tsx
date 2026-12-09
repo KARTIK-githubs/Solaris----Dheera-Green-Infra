@@ -4,9 +4,10 @@ import { AuthShell } from '../components/common/AuthShell';
 import { useApp } from '../context/AppContext';
 
 export const SignupPage: React.FC = () => {
-  const { signUp, navigateTo } = useApp();
+  const { signUp, navigateTo, capabilities } = useApp();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [invite, setInvite] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -23,7 +24,7 @@ export const SignupPage: React.FC = () => {
     }
 
     setIsSubmitting(true);
-    const result = await signUp(name, email, password);
+    const result = await signUp(name, email, password, capabilities.inviteRequired ? invite.trim() : undefined);
     setIsSubmitting(false);
     if (!result.success) {
       setError(result.error || 'Unable to create your account.');
@@ -89,6 +90,12 @@ export const SignupPage: React.FC = () => {
             className="sol-field"
           />
         </div>
+
+        {capabilities.inviteRequired && <label className="sol-field-label">
+          Customer invitation code
+          <input className="sol-field" name="invite" value={invite} onChange={event => setInvite(event.target.value)} required
+            autoComplete="off" spellCheck={false} maxLength={48} />
+        </label>}
 
         <div>
           <label htmlFor="signup-password" className="sol-field-label">

@@ -5,6 +5,18 @@ import {
 import { SolarisBrand } from '../components/common/SolarisBrand';
 import { useApp } from '../context/AppContext';
 
+const audiences = [
+  { title: 'Independent homes', detail: 'Compare roof capacity, expected generation and ownership costs.', route: '/assessment', action: 'Assess your roof' },
+  { title: 'Housing societies and RWAs', detail: 'Compare shared capacity and household contributions under different allocation rules.', route: '/community-simulator', action: 'Compare community shares' },
+  { title: 'Businesses and MSMEs', detail: 'Model costs with your site demand and review the relevant planning pathway.', route: '/regulations', action: 'Review regulatory options' }
+];
+
+const questions = [
+  { title: 'How do private and shared systems differ?', detail: 'A rooftop assessment sizes one installation. The community simulator compares how a shared project might distribute capacity and costs across households.' },
+  { title: 'Can an estimate confirm subsidy or net-metering approval?', detail: 'Subsidy eligibility and metering approval depend on the applicable scheme, local utility and actual site. Use the regulatory checklist to prepare for those checks.' },
+  { title: 'How can I follow a project after the assessment?', detail: 'The account workspace tracks saved assessments, enquiries, quotations, installation and maintenance when the service is available.' }
+];
+
 const steps = [
   { title: 'Enter your details', description: 'Start with monthly electricity use, available roof area and sanctioned load.' },
   { title: 'Assess the roof', description: 'Estimate system size and generation, and see which site constraint limits capacity.' },
@@ -31,21 +43,20 @@ function jumpTo(id: string) {
 
 export function LandingPage() {
   const { navigateTo, isAuthenticated, capabilities } = useApp();
-  const planningSteps = capabilities.workspace ? steps : steps.slice(0, 3);
-  const availableFeatures = capabilities.workspace ? features : features.slice(0, 6);
   return <div className="sol-landing">
     <button className="sol-skip" onClick={() => jumpTo('solar-introduction')}>Skip to content</button>
     <header className="sol-public-header">
       <div className="sol-wrap sol-public-nav">
         <SolarisBrand />
         <nav aria-label="Product navigation" className="sol-product-nav">
+          <button type="button" onClick={() => jumpTo('solutions')}>Solutions</button>
           <button type="button" onClick={() => jumpTo('solar-method')}>How it works</button>
           <button type="button" onClick={() => jumpTo('solar-capabilities')}>Features</button>
-          <button type="button" onClick={() => jumpTo('solar-assumptions')}>Assumptions</button>
+          <button type="button" onClick={() => jumpTo('compare')}>Compare</button>
         </nav>
-        {capabilities.workspace && <button type="button" className="sol-button sol-button-outline sol-public-signin" onClick={() => navigateTo(isAuthenticated ? '/dashboard' : '/login')}>
+        <button type="button" className="sol-button sol-button-outline sol-public-signin" onClick={() => navigateTo(isAuthenticated ? '/dashboard' : '/login')}>
           {isAuthenticated ? 'Workspace' : 'Sign in'} <ArrowRight size={16} aria-hidden="true" />
-        </button>}
+        </button>
       </div>
     </header>
 
@@ -72,6 +83,18 @@ export function LandingPage() {
       </figure>
     </section>
 
+    <section className="sol-public-section sol-method" id="solutions" tabIndex={-1} aria-labelledby="solutions-title">
+      <div className="sol-wrap">
+        <div className="sol-section-heading"><h2 id="solutions-title">Find the right solar pathway.</h2></div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {audiences.map(audience => <article key={audience.title} className="sol-feature">
+            <h3>{audience.title}</h3><p>{audience.detail}</p>
+            <button type="button" className="sol-text-button" onClick={() => navigateTo(audience.route)}>{audience.action}</button>
+          </article>)}
+        </div>
+      </div>
+    </section>
+
     <section className="sol-public-section sol-method" id="solar-method" tabIndex={-1} aria-labelledby="method-title">
       <div className="sol-wrap">
         <div className="sol-section-heading">
@@ -79,7 +102,7 @@ export function LandingPage() {
           <h2 id="method-title">From roof to project plan.</h2>
         </div>
         <ol className="sol-steps">
-          {planningSteps.map((step, index) => <li key={step.title}>
+          {steps.map((step, index) => <li key={step.title}>
             <span className="sol-step-index" aria-hidden="true">0{index + 1}</span>
             <h3>{step.title}</h3><p>{step.description}</p>
           </li>)}
@@ -94,14 +117,34 @@ export function LandingPage() {
           <h2 id="capabilities-title">Plan a rooftop or shared solar system.</h2>
           <p>{capabilities.workspace
             ? 'Explore a system in the public calculator, or sign in to use your workspace.'
-            : 'Portfolio demo. Calculator and simulator inputs stay in this tab and are cleared when you reload.'}</p>
+            : 'The calculators are available now. The account workspace requires a separate service connection.'}</p>
         </div>
         <div className="sol-feature-grid">
-          {availableFeatures.map(({ icon: Icon, title, detail }) => <article key={title} className="sol-feature">
+          {features.map(({ icon: Icon, title, detail }) => <article key={title} className="sol-feature">
             <span className="sol-feature-icon"><Icon size={22} strokeWidth={1.65} aria-hidden="true" /></span>
             <h3>{title}</h3><p>{detail}</p>
           </article>)}
         </div>
+      </div>
+    </section>
+
+    <section className="sol-public-section sol-method" id="compare" tabIndex={-1} aria-labelledby="compare-title">
+      <div className="sol-wrap">
+        <div className="sol-section-heading"><h2 id="compare-title">Compare ways to go solar.</h2></div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <article className="sol-feature"><h3>Own your system</h3><p>Compare an upfront purchase and a loan using the rooftop financial projection.</p></article>
+          <article className="sol-feature"><h3>Share a community system</h3><p>Compare how participants could divide generation, costs and estimated savings.</p></article>
+          <article className="sol-feature"><h3>Assess a developer proposal</h3><p>Use the estimated generation and tariff as inputs when reviewing a developer-owned RESCO offer. Contract terms determine the actual cost.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section className="sol-public-section" id="impact" tabIndex={-1} aria-labelledby="impact-title">
+      <div className="sol-wrap">
+        <div className="sol-section-heading"><h2 id="impact-title">Estimate the impact for your site.</h2>
+          <p>Compare projected generation and electricity savings before requesting a survey. The estimate uses the site details and assumptions you enter.</p>
+        </div>
+        <button type="button" className="sol-button sol-button-outline" onClick={() => navigateTo('/assessment')}>Estimate site impact</button>
       </div>
     </section>
 
@@ -120,13 +163,27 @@ export function LandingPage() {
       </div>
     </section>
 
+    <section className="sol-public-section" id="faq" tabIndex={-1} aria-labelledby="faq-title">
+      <div className="sol-wrap">
+        <div className="sol-section-heading"><h2 id="faq-title">Common questions</h2></div>
+        <div className="grid gap-3">
+          {questions.map(question => <details key={question.title} className="sol-feature">
+            <summary className="cursor-pointer font-semibold">{question.title}</summary>
+            <p>{question.detail}</p>
+          </details>)}
+        </div>
+      </div>
+    </section>
+
     <footer className="sol-footer">
       <div className="sol-wrap sol-footer-grid">
         <div><SolarisBrand /><p>A solar planning collaboration with Dheera Green Infra.</p></div>
         <nav aria-label="Footer navigation">
           <button onClick={() => navigateTo('/assessment')}>Solar calculator</button>
           <button onClick={() => navigateTo('/community-simulator')}>Community solar simulator</button>
-          {capabilities.workspace && <button onClick={() => navigateTo('/regulations')}>Regulatory checker</button>}
+          <button onClick={() => navigateTo('/regulations')}>Regulatory checker</button>
+          <button onClick={() => jumpTo('compare')}>Compare options</button>
+          <button onClick={() => jumpTo('faq')}>Common questions</button>
           <a href="https://github.com/KARTIK-githubs/Solaris----Dheera-Green-Infra#readme">Project documentation</a>
         </nav>
         <p className="sol-footer-credit">Original Solaris engine by Aryan Das, Ayush Bhatt and Priyal Choudhary. Adapted by Kartik Aggarwal during his internship with Dheera Green Infra.</p>

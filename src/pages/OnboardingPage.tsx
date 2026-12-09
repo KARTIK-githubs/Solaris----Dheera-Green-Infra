@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { apiClient } from '../services/apiClient';
+import { SolarisBrand } from '../components/common/SolarisBrand';
 import { useApp } from '../context/AppContext';
 
 export const OnboardingPage: React.FC = () => {
@@ -11,26 +13,24 @@ export const OnboardingPage: React.FC = () => {
   const [solarGoal, setSolarGoal] = useState<'vnm' | 'capex' | 'resco'>(currentUser.primaryGoal || 'vnm');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleContinue = () => {
+  const [saveError, setSaveError] = useState('');
+  const handleSave = async (destination: '/assessment' | '/dashboard') => {
     setIsSubmitting(true);
-    // Estimated consumption based on bill
-    const estKwh = Math.round(monthlyBill / 9.2);
+    setSaveError('');
+    const preferences = { discom, monthlyBillInr: monthlyBill, housingType, terraceAccess, primaryGoal: solarGoal };
+    const result = await apiClient.savePlanningPreferences(preferences);
+    setIsSubmitting(false);
+    if (!result.success) {
+      setSaveError(result.error ?? 'Could not save your planning preferences.');
+      return;
+    }
     updateCurrentUser({
-      discom,
-      monthlyBillInr: monthlyBill,
-      monthlyConsumptionKwh: estKwh,
-      housingType,
-      terraceAccess,
-      primaryGoal: solarGoal,
+      ...preferences,
+      monthlyConsumptionKwh: Math.round(monthlyBill / 9.2),
       onboardingCompleted: true,
       needsOnboarding: false
     });
-    addAuditLog('Onboarding Completed', 'Solar planning preferences saved.', 'system');
-
-    setTimeout(() => {
-      setIsSubmitting(false);
-      navigateTo('/assessment');
-    }, 400);
+    navigateTo(destination);
   };
 
   const handleExitOnboarding = () => {
@@ -53,29 +53,12 @@ export const OnboardingPage: React.FC = () => {
             >
               <span className="material-symbols-outlined text-[18px]">arrow_back</span>
             </button>
-            <img 
-              src="https://www.dheeragreen.in/logo.webp"
-              onError={(e) => {
-                if (e.currentTarget.src !== window.location.origin + '/dheera-logo.webp') {
-                  e.currentTarget.src = '/dheera-logo.webp';
-                } else {
-                  e.currentTarget.style.display = 'none';
-                }
-              }}
-              alt="Dheera Green Infra Organization Logo" 
-              className="h-7 w-7 object-contain rounded-md bg-white shadow-xs p-0.5 border border-[#d6dfd8]" 
-            />
-            <div className="flex flex-col">
-              <div className="flex items-center gap-1">
-                <span className="material-symbols-outlined text-[#006b57] text-[18px]">wb_sunny</span>
-                <span className="font-headline text-sm font-bold text-[#002620] tracking-tight">SOLARIS</span>
-              </div>
-              <span className="text-[10px] text-[#404846] font-medium">by Dheera Green Infra</span>
-            </div>
+            <SolarisBrand />
           </div>
           <button
             type="button"
-            onClick={handleExitOnboarding}
+            onClick={() => void handleSave('/dashboard')}
+            disabled={isSubmitting}
             className="px-3 py-1 rounded-full bg-white text-[#006b57] text-xs font-semibold shadow-sm border border-[#e2f0f9] hover:bg-[#f4faff] focus:outline-none focus:ring-2 focus:ring-[#9af4d8]/60 focus:ring-offset-2"
           >
             Save & Exit
@@ -176,7 +159,7 @@ export const OnboardingPage: React.FC = () => {
               <h2 className="font-headline text-sm font-semibold text-[#101d24]">Monthly Consumption Profile</h2>
             </div>
             <span className="px-2 py-0.5 rounded-full bg-[#9af4d8] text-[#00725d] text-[10px] font-bold">
-              Auto-Synced
+              Planning estimate
             </span>
           </div>
 
@@ -193,6 +176,7 @@ export const OnboardingPage: React.FC = () => {
 
             <div className="py-2">
               <input
+                aria-label="Average monthly power bill"
                 type="range"
                 min="1500"
                 max="25000"
@@ -217,14 +201,14 @@ export const OnboardingPage: React.FC = () => {
                 <span className="font-headline text-lg font-bold text-[#101d24]">5.0</span>
                 <span className="text-xs text-[#404846] font-semibold">kW</span>
               </div>
-              <span className="text-[11px] text-[#006b57] font-medium mt-0.5">Matched from DISCOM</span>
+              <span className="text-[11px] text-[#006b57] font-medium mt-0.5">Example load</span>
             </div>
             <div className="p-3 rounded-lg bg-[#e8f6ff] flex flex-col">
               <span className="text-[11px] text-[#404846]">Applicable Tariff Tier</span>
               <div className="flex items-baseline gap-1 mt-1">
                 <span className="font-headline text-lg font-bold text-[#101d24]">Domestic</span>
               </div>
-              <span className="text-[11px] text-[#00725d] font-medium mt-0.5">Govt Subsidy: Active</span>
+              <span className="text-[11px] text-[#00725d] font-medium mt-0.5">Example tariff category</span>
             </div>
           </div>
         </div>
@@ -278,7 +262,7 @@ export const OnboardingPage: React.FC = () => {
                   <span className="text-xs font-medium text-[#101d24]">Shared Common Terrace (RWA Co-owned)</span>
                 </div>
                 <span className="px-2 py-0.5 rounded-full bg-[#9af4d8] text-[#00725d] text-[10px] font-bold">
-                  VNM Eligible
+                  Review VNM requirements
                 </span>
               </label>
 
@@ -441,7 +425,7 @@ export const OnboardingPage: React.FC = () => {
           <div className="rounded-xl bg-white/95 backdrop-blur-md p-3.5 shadow-xl border border-[#c0c8c5]/40 flex flex-col gap-2.5">
             <button
               type="button"
-              onClick={handleContinue}
+              onClick={() => void handleSave('/assessment')}
               disabled={isSubmitting}
               className="w-full py-3.5 px-4 rounded-xl bg-[#006b57] text-white font-headline text-sm font-bold shadow-md hover:bg-[#002620] transition-all flex items-center justify-center gap-2 active:scale-98 focus:outline-none focus:ring-2 focus:ring-[#9af4d8]/60 focus:ring-offset-2"
             >
@@ -459,10 +443,11 @@ export const OnboardingPage: React.FC = () => {
             </button>
           </div>
 
+          {saveError && <p role="alert">{saveError}</p>}
           <div className="px-2 flex items-start gap-2 text-[#404846]">
             <span className="material-symbols-outlined text-[16px] text-[#006b57] shrink-0 mt-0.5">lock</span>
             <p className="text-[11px] leading-tight">
-              Planning preferences entered here are stored in this browser. The assessment shows which figures are estimates.
+              Planning preferences entered here are saved to your Solaris account. The assessment shows which figures are estimates.
             </p>
           </div>
         </div>

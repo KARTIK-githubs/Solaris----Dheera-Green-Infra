@@ -35,7 +35,7 @@ export type Installation = {
   version?: number;
   milestones: { stage: string; due?: string; reachedAt?: string; update?: string }[];
   history: Activity[];
-  documents: { id: string; kind: string; name: string; mime: string; size: number; canArchive: boolean }[];
+  documents: { id: string; kind: string; name: string; mime: string; size: number; hasFile: boolean; canArchive: boolean }[];
 };
 
 export type Maintenance = {

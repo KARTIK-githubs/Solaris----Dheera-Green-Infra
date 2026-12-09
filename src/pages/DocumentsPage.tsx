@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useApp } from '../context/AppContext';
 import { WorkspaceDialog } from '../components/common/WorkspaceDialog';
 
 interface DocumentItem {
@@ -14,6 +15,7 @@ interface DocumentItem {
 }
 
 export const DocumentsPage: React.FC = () => {
+  const { navigateTo } = useApp();
   const [selectedDoc, setSelectedDoc] = useState<DocumentItem | null>(null);
 
   const documents: DocumentItem[] = [
@@ -116,13 +118,14 @@ export const DocumentsPage: React.FC = () => {
             Documents &amp; Warranties
           </h1>
           <p className="text-xs sm:text-sm text-[#404846]">
-            Browse examples of installation documents, warranties and approvals. Private file storage and downloads are unavailable.
+            Browse examples of installation documents, warranties and approvals. Your installation files are available under Installations and milestones in your workspace.
           </p>
         </div>
       </div>
 
       {/* Document Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <button type="button" className="sol-button sol-button-outline" onClick={() => navigateTo('/dashboard')}>Open installation workspace</button>
         {documents.map((doc) => (
           <div 
             key={doc.id}

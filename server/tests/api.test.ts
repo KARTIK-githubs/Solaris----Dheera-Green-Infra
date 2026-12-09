@@ -5,7 +5,7 @@ import { after, before, describe, test } from 'node:test';
 import type { Server } from 'node:http';
 import mongoose from 'mongoose';
 import { app } from '../index';
-import { Account, RateWindow, Session } from '../auth/models';
+import { Account, CustomerInvite, RateWindow, Session } from '../auth/models';
 import { connectDB, connectionFailure, disconnectDB } from '../config/db';
 import { Assessment } from '../models/Assessment';
 import { AuditLog } from '../models/AuditLog';
@@ -137,6 +137,38 @@ describe('Phase 1 API', () => {
     assert.equal(await Session.exists({ _id: customerCookie.split('=')[1] }), null);
   });
 
+  test('requires the intended email and a one-time administrator invite, and persists private preferences', async () => {
+    const account = await register('recovery-invite-bootstrap@example.test');
+    await Account.updateOne({ _id: account.id }, { role: 'admin' });
+    const previous = process.env.SOLARIS_ENABLE_CUSTOMER_INVITES;
+    const email = 'recovery-invited@example.test';
+    const data = { email, name: 'Fictional account', password };
+    process.env.SOLARIS_ENABLE_CUSTOMER_INVITES = '1';
+    try {
+      assert.equal((await api('/auth/register', { method: 'POST', body: data })).code, 403);
+      assert.equal((await api('/auth/customer-invites', { method: 'POST', body: { email }, cookie: customerCookie })).code, 403);
+      const issue = await api('/auth/customer-invites', { method: 'POST', body: { email }, cookie: account.cookie });
+      assert.equal(issue.code, 201);
+      const invite = issue.body.data.code;
+      assert.notEqual((await CustomerInvite.findById(email))?.tokenHash, invite);
+      assert.equal((await api('/auth/register', { method: 'POST', body: { ...data, email: 'wrong@example.test', invite } })).code, 403);
+      const registered = await api('/auth/register', { method: 'POST', body: { ...data, invite } });
+      assert.equal(registered.code, 201);
+      assert.equal(registered.body.data.role, 'customer');
+      assert.equal((await api('/auth/register', { method: 'POST', body: { ...data, invite } })).code, 403);
+      const cookie = registered.headers.get('set-cookie')!.split(';')[0];
+      const preferences = { discom: 'TPDDL', monthlyBillInr: 7250, housingType: 'Independent', terraceAccess: 'Private', primaryGoal: 'capex' };
+      assert.equal((await api('/auth/preferences', { method: 'PATCH', cookie, body: { ...preferences, accountId: account.id } })).code, 400);
+      const saved = await api('/auth/preferences', { method: 'PATCH', cookie, body: preferences });
+      assert.equal(saved.code, 200);
+      assert.deepEqual((await api('/auth/session', { cookie })).body.data.planningPreferences, preferences);
+      assert.equal((await api('/auth/session', { cookie: account.cookie })).body.data.planningPreferences, undefined);
+    } finally {
+      if (previous === undefined) delete process.env.SOLARIS_ENABLE_CUSTOMER_INVITES;
+      else process.env.SOLARIS_ENABLE_CUSTOMER_INVITES = previous;
+    }
+  });
+
   test('validates assessment inputs, isolates owners and preserves legacy records', async () => {
     const create = (body: unknown) => api('/assessments', { method: 'POST', body, cookie: customerCookie });
     assert.equal((await create({ ...assessment, isResidential: 'false' })).code, 400);
@@ -195,6 +227,7 @@ describe('Phase 1 API', () => {
       method: 'PATCH', cookie: employeeCookie, body: { status: 'withdrawn' }
     })).code, 200);
     assert.equal((await api('/community/reset', { method: 'POST', cookie: adminCookie })).code, 410);
+    assert.equal((await api('/community/preview-fixture', { method: 'POST', cookie: adminCookie })).code, 403);
 
     assert.equal((await api('/audit-logs', { cookie: employeeCookie })).code, 403);
     assert.equal((await api('/audit-logs', { cookie: adminCookie })).code, 200);
@@ -308,6 +341,24 @@ describe('Phase 1 API', () => {
       assert.equal(mongoose.connection.readyState, 0);
       await connectDB(`mongodb://127.0.0.1:${port}/${dbName}_preview`);
       assert.equal(mongoose.connection.name, dbName + '_preview');
+      const previewAdmin = await register('preview-fixture-admin@example.test');
+      await Account.updateOne({ _id: previewAdmin.id }, { role: 'admin' });
+      const previewCustomer = await register('preview-fixture-customer@example.test');
+      const seed = (cookie: string) => api('/community/preview-fixture', { method: 'POST', cookie });
+      assert.equal((await seed(previewCustomer.cookie)).code, 403);
+      assert.equal((await api('/community', { cookie: previewAdmin.cookie })).code, 404);
+      const seeded = await seed(previewAdmin.cookie);
+      assert.equal(seeded.code, 200);
+      assert.deepEqual(seeded.body.data, { projectSeeded: true, membersSeeded: 20 });
+      const roster = (await api('/community', { cookie: previewAdmin.cookie })).body.data;
+      assert.equal(roster.project.isSynthetic, true);
+      assert.equal(roster.members.length, 20);
+      assert(roster.members.every((member: { isSynthetic: boolean }) => member.isSynthetic));
+      const memberPath = '/community/members/' + roster.members[0].memberId + '/status';
+      assert.equal((await api(memberPath, { method: 'PATCH', cookie: previewAdmin.cookie, body: { status: 'withdrawn' } })).code, 200);
+      assert.deepEqual((await seed(previewAdmin.cookie)).body.data, { projectSeeded: false, membersSeeded: 0 });
+      const loaded = (await api('/community', { cookie: previewAdmin.cookie })).body.data;
+      assert.equal(loaded.members[0].status, 'withdrawn');
       await mongoose.connection.dropDatabase();
       const origin = await api('/health', {
         method: 'OPTIONS', headers: { Origin: 'https://solaris-branch.example.test' }
@@ -734,6 +785,30 @@ describe('Phase 4 operations', () => {
       assert.equal(progressed.code, 200);
     }
     assert.equal((await change(otherEmployee.cookie, { version: 19, action: 'advance', stage: 'planning', update: 'Reopen.' })).code, 409);
+
+    const file = Buffer.from('%PDF-1.7\nFictional installation test fixture.\n%%EOF\n');
+    const upload = (cookie: string, body = file) => fetch(base + '/api' + documents + '/files', {
+      method: 'POST', body, headers: { Cookie: cookie, 'X-Solaris-Request': '1', 'Content-Type': 'application/pdf',
+        'X-Solaris-Document': encodeURIComponent(JSON.stringify({ kind: 'project', name: 'test fixture.pdf' })) }
+    });
+    assert.equal((await upload(stranger.cookie)).status, 404);
+    assert.equal((await upload(customer.cookie, Buffer.from('not a PDF'))).status, 400);
+    const uploaded = await upload(customer.cookie);
+    assert.equal(uploaded.status, 201);
+    const projectRecord = (await uploaded.json()).data;
+    const savedFile = projectRecord.documents[0];
+    assert.equal(savedFile.hasFile, true);
+    assert.doesNotMatch(JSON.stringify(projectRecord), /Fictional installation test fixture|content/);
+    const download = (cookie: string) => fetch(base + '/api' + documents + '/' + savedFile.id + '/file', { headers: { Cookie: cookie } });
+    assert.equal((await download(stranger.cookie)).status, 404);
+    assert.equal((await download(employee.cookie)).status, 404);
+    const retrieved = await download(otherEmployee.cookie);
+    assert.equal(retrieved.status, 200);
+    assert.equal(retrieved.headers.get('cache-control'), 'no-store');
+    assert.match(retrieved.headers.get('content-disposition') ?? '', /^attachment; /);
+    assert.deepEqual(Buffer.from(await retrieved.arrayBuffer()), file);
+    assert.equal((await request(documents + '/' + savedFile.id, 'PATCH', customer.cookie, { action: 'archive' })).code, 200);
+    assert.equal((await download(customer.cookie)).status, 404);
 
     const service = project + '/maintenance';
     const issue = { requestId: randomUUID(), description: 'Check fictional inverter.', category: 'inverter', urgency: 'routine' };

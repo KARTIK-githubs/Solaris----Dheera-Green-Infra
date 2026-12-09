@@ -195,6 +195,9 @@ function InstallationDetails({ project, role, changed, serviceChanged }: {
     setRetry({ input: encoded, key });
     void service.run(() => apiClient.openMaintenance(project.id, { ...input, requestId: key }), form);
   }
+  const [documentError, setDocumentError] = useState('');
+  const documentCategories = role === 'customer' ? ['project']
+    : ['quotation', 'survey', 'agreement', 'commissioning', 'warranty', 'maintenance', 'project'];
   return <details className={rowStyle}>
     <summary className="cursor-pointer font-semibold">{project.location} · {label(project.stage)}</summary>
     <p>Accepted quotation revision {project.revision}</p>
@@ -223,26 +226,50 @@ function InstallationDetails({ project, role, changed, serviceChanged }: {
     </div>}
     <ActivityList items={project.history} />
     <details className={rowStyle}>
-      <summary className="cursor-pointer font-semibold">Private document metadata</summary>
-      <p>Register the filename and type only. File storage and downloads are unavailable.</p>
-      {!project.documents.length && <p>No document metadata registered.</p>}
+      <summary className="cursor-pointer font-semibold">Private project documents</summary>
+      <p>Upload up to four PDF, PNG or JPEG files per installation, each up to 2 MiB.</p>
+      {!project.documents.length && <p>No project documents yet.</p>}
       <ul>{project.documents.map(item => <li key={item.id} className="break-words">
         {label(item.kind)} · {item.name} · {item.size.toLocaleString('en-IN')} bytes
+        {item.hasFile ? <> <button type="button" className={link} onClick={() => {
+          setDocumentError('');
+          void apiClient.downloadDocument(project.id, item.id, item.name).catch(error => setDocumentError(error.message));
+        }}>Download</button></> : <span> · Metadata only</span>}
         {item.canArchive && <> <button className={link} disabled={mutation.busy}
-          onClick={() => void mutation.run(() => apiClient.archiveDocument(project.id, item.id))}>Archive metadata</button></>}
+          onClick={() => void mutation.run(() => apiClient.archiveDocument(project.id, item.id))}>Archive document</button></>}
       </li>)}</ul>
-      <form className="grid gap-2 sm:grid-cols-2" onSubmit={onForm((data, form) => void mutation.run(() => apiClient.registerDocument(project.id, {
-        kind: formText(data, 'kind'), name: formText(data, 'name'), mime: formText(data, 'mime'), size: Number(data.get('size'))
-      }), form))}>
+      {documentError && <p role="alert">{documentError}</p>}
+      <form className="grid gap-2 sm:grid-cols-2" onSubmit={onForm((data, form) => {
+        const file = data.get('upload');
+        setDocumentError('');
+        if (!(file instanceof File) || !file.size || file.size > 2 * 1024 * 1024) {
+          setDocumentError('Choose a file up to 2 MiB.');
+          return;
+        }
+        void mutation.run(() => apiClient.uploadDocument(project.id, formText(data, 'kind'), file), form);
+      })}>
         <label>Document category<select className={input} name="kind">
-          {(role === 'customer' ? ['project'] : ['quotation', 'survey', 'agreement', 'commissioning', 'warranty', 'maintenance', 'project'])
+          {documentCategories
             .map(kind => <option key={kind} value={kind}>{label(kind)}</option>)}
         </select></label>
-        <label>Filename<input className={input} name="name" maxLength={160} required /></label>
-        <label>File type<select className={input} name="mime"><option value="application/pdf">PDF</option><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select></label>
-        <label>Size (bytes)<input className={input} name="size" type="number" min="1" max="6000000" step="1" required /></label>
-        <button className={button} disabled={mutation.busy}>Register metadata</button>
+        <label>Document file<input className={input} name="upload" type="file" accept="application/pdf,image/png,image/jpeg" required /></label>
+        <button className={button} disabled={mutation.busy}>Upload document</button>
       </form>
+      <details className="space-y-2">
+        <summary className="cursor-pointer">Register details for a document stored elsewhere</summary>
+        <form className="grid gap-2 sm:grid-cols-2" onSubmit={onForm((data, form) => void mutation.run(() => apiClient.registerDocument(project.id, {
+          kind: formText(data, 'kind'), name: formText(data, 'name'), mime: formText(data, 'mime'), size: Number(data.get('size'))
+        }), form))}>
+          <label>Document category<select className={input} name="kind">
+            {documentCategories
+              .map(kind => <option key={kind} value={kind}>{label(kind)}</option>)}
+          </select></label>
+          <label>Filename<input className={input} name="name" maxLength={160} required /></label>
+          <label>File type<select className={input} name="mime"><option value="application/pdf">PDF</option><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select></label>
+          <label>Size (bytes)<input className={input} name="size" type="number" min="1" max="6000000" step="1" required /></label>
+          <button className={button} disabled={mutation.busy}>Register metadata</button>
+        </form>
+      </details>
     </details>
     {role === 'customer' && <details className={rowStyle}>
       <summary className="cursor-pointer font-semibold">Request maintenance</summary>

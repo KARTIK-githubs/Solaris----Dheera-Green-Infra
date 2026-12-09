@@ -27,7 +27,11 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
 
   const handleDownloadCsv = () => {
     setDownloading(true);
-    let csvContent = 'data:text/csv;charset=utf-8,';
+    let csvContent = '';
+    const cell = (value: string) => {
+      const safe = /^[\s]*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
+      return '"' + safe.replaceAll('"', '""') + '"';
+    };
 
     if (reportType === 'allocation' || reportType === 'community') {
       csvContent += '# Illustrative Planning Ledger — Not an Official DISCOM Filing\n';
@@ -66,13 +70,14 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
       csvContent += `PM Surya Ghar Subsidy Ceiling,78000,INR\n`;
     }
 
-    const encodedUri = encodeURI(csvContent);
+    const encodedUri = URL.createObjectURL(new Blob([csvContent], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
     link.setAttribute('download', `DheeraGreen_Solaris_${reportType}_report_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(encodedUri), 1000);
     setDownloading(false);
   };
 

@@ -20,7 +20,7 @@ interface AuditItem {
 }
 
 export const AdminPage: React.FC = () => {
-  const { community, updateMemberStatus, refreshCommunity } = useApp();
+  const { community, updateMemberStatus, refreshCommunity, capabilities } = useApp();
   
   const [activeTab, setActiveTab] = useState<'audit' | 'health' | 'roster' | 'tests'>('audit');
   
@@ -135,8 +135,45 @@ export const AdminPage: React.FC = () => {
     return matchesCategory && matchesSearch;
   });
 
+  const [seedingRoster, setSeedingRoster] = useState(false);
+  async function createPreviewCommunity() {
+    setSeedingRoster(true);
+    setActionSuccessNotice(null);
+    setActionErrorNotice(null);
+    const result = await apiClient.createPreviewCommunity();
+    if (!result.success) setActionErrorNotice(result.error ?? 'Could not set up the fictional Preview roster.');
+    else if (await refreshCommunity()) setActionSuccessNotice('Fictional Preview roster loaded.');
+    else setActionErrorNotice('The fixture was saved, but the workspace could not refresh the roster.');
+    setSeedingRoster(false);
+  }
+
+  const [invite, setInvite] = useState<{ code: string; expiresAt: string }>();
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteError, setInviteError] = useState('');
+  async function issueInvite(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get('email') ?? '');
+    setInviteBusy(true);
+    setInvite(undefined);
+    setInviteError('');
+    const response = await apiClient.issueCustomerInvite(email);
+    setInviteBusy(false);
+    if (response.success && response.data) setInvite(response.data);
+    else setInviteError(response.error ?? 'Could not issue the invitation.');
+  }
+
   return (
     <div className="flex flex-col w-full pb-16 max-w-5xl mx-auto px-4 space-y-6 animate-in fade-in">
+      {capabilities.inviteRequired && <details className="sol-panel space-y-2">
+        <summary className="cursor-pointer font-semibold">Customer invitations</summary>
+        <p>Send the recipient their single-use code through a trusted channel. The code expires in 24 hours.</p>
+        <form onSubmit={issueInvite} className="space-y-2">
+          <label>Customer email<input name="email" type="email" className="sol-field" required maxLength={254} /></label>
+          <button className="sol-button sol-button-primary" disabled={inviteBusy}>Generate invitation</button>
+        </form>
+        {inviteError && <p role="alert">{inviteError}</p>}
+        {invite && <p role="status">Code <output className="break-all font-mono">{invite.code}</output>. Expires {new Date(invite.expiresAt).toLocaleString()}.</p>}
+      </details>}
       
       <header className="sol-assessment-heading">
         <p className="sol-kicker"><span /> Administration</p>
@@ -416,9 +453,19 @@ export const AdminPage: React.FC = () => {
             </div>
 
             <span className="text-xs font-mono text-[#717976]">
-              {community.members?.length || 20} Synthetic Units Registered
+              {community.members.length} Synthetic Units Registered
             </span>
           </div>
+
+          {capabilities.previewCommunityFixture && community.members.length === 0 && (
+            <div className="space-y-2">
+              <p>Set up the fictional Gulmohar Enclave roster. Participants, account identifiers and balances are made up.</p>
+              <button type="button" className="sol-button sol-button-outline" disabled={seedingRoster}
+                onClick={() => void createPreviewCommunity()}>
+                {seedingRoster ? 'Loading fixture…' : 'Load fictional Preview roster'}
+              </button>
+            </div>
+          )}
 
           {/* Roster Table */}
           <div className="sol-table-scroll" tabIndex={0} role="region" aria-label="Community roster administration">

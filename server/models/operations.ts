@@ -66,5 +66,7 @@ export const projectDocument = new Schema({
   size: { type: Number, min: 1, max: 6000000, required: true },
   authorId: { type: id, required: true },
   createdAt: { type: Date, required: true },
+  hasFile: Boolean,
+  content: { type: Buffer, select: false },
   archivedAt: Date
 });

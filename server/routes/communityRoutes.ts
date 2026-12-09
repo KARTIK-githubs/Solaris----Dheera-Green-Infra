@@ -1,4 +1,6 @@
-import { actor } from '../auth/access.js';
+import mongoose from 'mongoose';
+import { seedDatabase } from '../seed/seedData.js';
+import { actor, limitAccountOperation, requireRole } from '../auth/access.js';
 import { onlyKeys, text } from '../validation.js';
 import { Router, Request, Response, NextFunction } from 'express';
 import { CommunityProject } from '../models/CommunityProject.js';
@@ -95,6 +97,29 @@ communityRouter.patch('/members/:id/status', async (req: Request, res: Response,
       previousStatus,
       timestamp: new Date().toISOString()
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// This fixture only writes to the isolated Preview database.
+communityRouter.post('/preview-fixture', requireRole('admin'), (_req, res, next) => {
+  if (process.env.VERCEL_ENV !== 'preview' || !mongoose.connection.name?.endsWith('_preview')) {
+    return res.status(403).json({ success: false, error: 'Fictional roster setup is available only in isolated Preview.' });
+  }
+  next();
+}, limitAccountOperation('community-preview-fixture', 4), async (_req, res, next) => {
+  try {
+    const [otherProject, otherMember] = await Promise.all([
+      CommunityProject.exists({ $or: [{ projectId: { $ne: INITIAL_COMMUNITY.id } }, { isSynthetic: { $ne: true } }] }),
+      CommunityMember.exists({ $or: [
+        { memberId: { $nin: INITIAL_COMMUNITY.members.map(member => member.id) } }, { isSynthetic: { $ne: true } }
+      ] })
+    ]);
+    if (otherProject || otherMember) {
+      return res.status(409).json({ success: false, error: 'This database already contains a different community roster.' });
+    }
+    return res.json({ success: true, data: await seedDatabase({ repairFixture: true, actorId: actor(res).id }) });
   } catch (error) {
     next(error);
   }

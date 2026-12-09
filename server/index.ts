@@ -52,7 +52,7 @@ app.use('/api', (req, res, next) => {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Solaris-Request, X-Solaris-Account',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Solaris-Request, X-Solaris-Account, X-Solaris-Document',
       'Access-Control-Expose-Headers': 'X-Request-ID'
     });
   }
@@ -78,7 +78,8 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', database: { status: databaseStatus } });
 });
 app.get('/api/ready', async (_req, res) => {
-  if (!releaseCapabilities().workspace) return res.json({ status: 'ready', database: { status: 'disabled' } });
+  const diagnostic = process.env.VERCEL_ENV === 'production' && process.env.SOLARIS_PROBE_PRODUCTION_DATABASE === '1';
+  if (!releaseCapabilities().workspace && !diagnostic) return res.json({ status: 'ready', database: { status: 'disabled' } });
   if (!(await checkDbReadiness(res.locals.requestId))) return databaseUnavailable(res);
   res.json({ status: 'ready' });
 });

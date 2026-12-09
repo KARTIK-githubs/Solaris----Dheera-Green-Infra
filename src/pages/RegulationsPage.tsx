@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { REGULATORY_RULES } from '../data/mockData';
 
 export const RegulationsPage: React.FC = () => {
-  const { currentUser, navigateTo } = useApp();
+  const { currentUser, navigateTo, session } = useApp();
   const [filterType, setFilterType] = useState<'res' | 'com'>('res');
   const [isChecklistOpen, setIsChecklistOpen] = useState(true);
+  const [checks, setChecks] = useState([false, false, false]);
+  const items = [
+    ['Rooftop structural suitability', 'Have an engineer verify the structure and document roof access rights.'],
+    ['Sanctioned load and metering', 'Compare the proposed capacity against the sanctioned load and confirm the applicable rule with the DISCOM.'],
+    ['Distribution transformer headroom', 'Ask your DISCOM to confirm the feeder capacity and the connection process.']
+  ];
 
   return (
     <div className="flex flex-col w-full pb-16 max-w-3xl mx-auto px-4 animate-in fade-in">
@@ -52,7 +57,7 @@ export const RegulationsPage: React.FC = () => {
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-[10px] text-[#404846] uppercase tracking-wider font-semibold">
-                Active Property Context
+                Illustrative property context
               </span>
               <span className="font-headline text-xs sm:text-sm text-[#002620] font-bold truncate">
                 {filterType === 'res' ? 'Domestic LT-1 · 5.0 kW Sanctioned' : 'Non-Domestic / MSME · 25.0 kW Sanctioned'}
@@ -61,7 +66,7 @@ export const RegulationsPage: React.FC = () => {
           </div>
           <div className="shrink-0 flex items-center gap-1 bg-[#d6e5ee] px-2.5 py-1 rounded-full text-[#006b57] text-[11px] font-bold">
             <span className="w-1.5 h-1.5 rounded-full bg-[#006b57]"></span>
-            <span>{currentUser.discom} Delhi</span>
+            <span>{session ? currentUser.discom + ' Delhi' : 'Delhi NCR'}</span>
           </div>
         </div>
       </section>
@@ -96,7 +101,7 @@ export const RegulationsPage: React.FC = () => {
             <div className="flex flex-col gap-1 min-w-0">
               <span className="inline-flex items-center gap-1 w-fit px-2.5 py-0.5 rounded-full bg-[#9af4d8] text-[#00725d] text-[10px] font-bold uppercase tracking-wider">
                 <span className="material-symbols-outlined text-[14px]">check_circle</span>
-                POTENTIALLY ELIGIBLE · High Feasibility
+                Review shared-roof requirements
               </span>
               <h2 className="font-headline text-base text-[#002620] font-bold mt-1">
                 Community Solar / Virtual Net Metering (VNM)
@@ -123,7 +128,7 @@ export const RegulationsPage: React.FC = () => {
               <div className="flex flex-col">
                 <span className="text-xs text-[#002620] font-semibold">Required Documentation</span>
                 <span className="text-[11px] text-[#404846]">
-                  RWA Resolution (≥70% terrace consent), bills of member CA numbers, proof of common roof rights.
+                  Confirm the required RWA resolution, member electricity accounts and documentation for common roof rights.
                 </span>
               </div>
             </div>
@@ -132,7 +137,7 @@ export const RegulationsPage: React.FC = () => {
               <div className="flex flex-col">
                 <span className="text-xs text-[#002620] font-semibold">DISCOM Approval Pathway</span>
                 <span className="text-[11px] text-[#404846]">
-                  Form A-VNM to BSES Rajdhani + Transformer capacity clearance (&lt;80% rated kVA).
+                  Confirm the current virtual net metering application and capacity check with your DISCOM.
                 </span>
               </div>
             </div>
@@ -148,10 +153,10 @@ export const RegulationsPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => navigateTo('/community')}
+              onClick={() => navigateTo(session?.role === 'employee' || session?.role === 'admin' ? '/community' : '/community-simulator')}
               className="w-full h-11 rounded-lg bg-[#006b57] text-white font-headline text-xs font-semibold flex items-center justify-center gap-2 shadow-sm hover:bg-[#002620] active:scale-[0.99] transition-all focus:outline-none focus:ring-2 focus:ring-[#9af4d8]/60 focus:ring-offset-2"
             >
-              <span>Start Community VNM Draft</span>
+              <span>Explore community solar</span>
               <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
             </button>
           </div>
@@ -163,7 +168,7 @@ export const RegulationsPage: React.FC = () => {
             <div className="flex flex-col gap-1 min-w-0">
               <span className="inline-flex items-center gap-1 w-fit px-2.5 py-0.5 rounded-full bg-[#9af4d8] text-[#00725d] text-[10px] font-bold uppercase tracking-wider">
                 <span className="material-symbols-outlined text-[14px]">verified</span>
-                {filterType === 'res' ? 'ELIGIBLE · PM Surya Ghar Covered' : 'COMMERCIAL · Accelerated Depreciation'}
+                {filterType === 'res' ? 'Residential · Confirm scheme eligibility' : 'Commercial · Review tax treatment'}
               </span>
               <h2 className="font-headline text-base text-[#002620] font-bold mt-1">
                 Individual Rooftop Net Metering (CAPEX)
@@ -179,11 +184,11 @@ export const RegulationsPage: React.FC = () => {
               <div className="flex items-center gap-2.5">
                 <span className="material-symbols-outlined text-[#f6bd4f] text-[24px]">savings</span>
                 <div className="flex flex-col">
-                  <span className="text-[10px] font-bold text-[#5e4200] uppercase">Central Subsidy Eligible</span>
-                  <span className="font-headline text-sm font-bold text-[#2e1e00]">₹78,000 Direct DBT</span>
+                  <span className="text-[10px] font-bold text-[#5e4200] uppercase">Conditional residential subsidy</span>
+                  <span className="font-headline text-sm font-bold text-[#2e1e00]">Confirm amount and payment route</span>
                 </div>
               </div>
-              <span className="text-[10px] bg-white px-2 py-0.5 rounded text-[#493200] font-semibold">1-3 kW Band</span>
+              <span className="text-[10px] bg-white px-2 py-0.5 rounded text-[#493200] font-semibold">Verify current scheme</span>
             </div>
           ) : (
             <div className="bg-[#e8f6ff] rounded-lg p-3 flex items-center justify-between border border-[#d6e5ee]">
@@ -191,7 +196,7 @@ export const RegulationsPage: React.FC = () => {
                 <span className="material-symbols-outlined text-[#006b57] text-[24px]">percent</span>
                 <div className="flex flex-col">
                   <span className="text-[10px] font-bold text-[#006b57] uppercase">Income Tax Benefit</span>
-                  <span className="font-headline text-sm font-bold text-[#002620]">40% Year 1 Depreciation</span>
+                  <span className="font-headline text-sm font-bold text-[#002620]">Confirm with your tax adviser</span>
                 </div>
               </div>
               <span className="text-[10px] bg-white px-2 py-0.5 rounded text-[#006b57] font-semibold">Section 32 IT Act</span>
@@ -301,7 +306,7 @@ export const RegulationsPage: React.FC = () => {
                 <span className="font-headline text-sm text-[#002620] font-bold">
                   Statutory Compliance Checklist
                 </span>
-                <span className="text-[11px] text-[#006b57] font-semibold">3 of 3 Pre-requisites Satisfied</span>
+                <span className="text-[11px] text-[#006b57] font-semibold">{checks.filter(Boolean).length} of 3 items marked reviewed</span>
               </div>
             </div>
             <span className={`material-symbols-outlined text-[#002620] text-[24px] transition-transform duration-200 ${
@@ -313,29 +318,14 @@ export const RegulationsPage: React.FC = () => {
 
           {isChecklistOpen && (
             <div id="compliance-checklist" className="px-4 pb-4 pt-1 flex flex-col gap-2.5 animate-in fade-in">
-              <div className="flex items-start gap-3 p-2.5 rounded-lg bg-[#e8f6ff] border border-[#d6e5ee]">
-                <span className="material-symbols-outlined text-[#006b57] text-[20px] shrink-0 mt-0.5">check_circle</span>
-                <div className="flex flex-col">
-                  <span className="text-xs text-[#002620] font-bold">Rooftop Structural Integrity</span>
-                  <span className="text-[11px] text-[#404846]">Unencumbered structural certificate verified for wind loads up to 150 km/h.</span>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 p-2.5 rounded-lg bg-[#e8f6ff] border border-[#d6e5ee]">
-                <span className="material-symbols-outlined text-[#006b57] text-[20px] shrink-0 mt-0.5">check_circle</span>
-                <div className="flex flex-col">
-                  <span className="text-xs text-[#002620] font-bold">Sanctioned Meter Limit Match</span>
-                  <span className="text-[11px] text-[#404846]">Solar capacity capped strictly within 100% of sanctioned load (5.0 kW max injection).</span>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 p-2.5 rounded-lg bg-[#e8f6ff] border border-[#d6e5ee]">
-                <span className="material-symbols-outlined text-[#006b57] text-[20px] shrink-0 mt-0.5">check_circle</span>
-                <div className="flex flex-col">
-                  <span className="text-xs text-[#002620] font-bold">Distribution Transformer Headroom</span>
-                  <span className="text-[11px] text-[#404846]">&gt;22 kW spare capacity available on feeder DT-14B (Current saturation: 58%).</span>
-                </div>
-              </div>
+              {items.map(([name, detail], index) => <label key={name} className="flex items-start gap-3 p-2.5 rounded-lg bg-[#e8f6ff]">
+                <input type="checkbox" checked={checks[index]} onChange={event => {
+                  const checked = event.currentTarget.checked;
+                  setChecks(previous => previous.map((value, position) => position === index ? checked : value));
+                }} />
+                <span><strong className="block">{name}</strong>{detail}</span>
+              </label>)}
+              <p className="text-xs">These checks record your review in this tab. Official approval comes from the relevant authority.</p>
             </div>
           )}
         </div>

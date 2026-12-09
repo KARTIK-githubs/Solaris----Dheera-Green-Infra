@@ -115,7 +115,7 @@ export function logDatabaseFailure(error: unknown, requestId?: string, stage?: D
     category: connectionFailure(error),
     environment: scope === 'production' || scope === 'preview' ? scope : 'other',
     requestId,
-    ...(scope === 'preview' && stage ? { stage, errors: previewDiagnosticFields(error) } : {})
+    ...((scope === 'preview' || (scope === 'production' && process.env.SOLARIS_PROBE_PRODUCTION_DATABASE === '1')) && stage ? { stage, errors: previewDiagnosticFields(error) } : {})
   }));
 }
 
