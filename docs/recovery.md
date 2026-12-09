@@ -27,3 +27,8 @@ The current production URL redirects unauthenticated readiness requests to Verce
 4. Only after isolated verification and a successful production ping, enable `SOLARIS_ENABLE_PRODUCTION_WORKSPACE=1` and `SOLARIS_ENABLE_CUSTOMER_INVITES=1` for the verified production release. Invite codes are issued by an administrator and delivered out of band. Automated email delivery, email verification and self-service recovery remain separate, unfinished workflows. No Atlas IP access list or Vercel protection setting was changed in this recovery.
 
 Document files are user-supplied attachments. Format identification is based on file signatures and extensions. Malware scanning, live inverter telemetry and utility integration have not been implemented.
+
+
+### Provision fictional Preview roles
+
+From this branch, run `node --import tsx server/seed/previewAccounts.ts` with the isolated Preview `MONGODB_URI` set privately in your shell. The script validates the database name before connecting, creates one fictional administrator and one fictional employee, and prints only their generated test credentials to the invoking terminal. Use the administrator workspace to invite a fictional customer. Remove the fixture accounts and sessions from that isolated database after verification.
