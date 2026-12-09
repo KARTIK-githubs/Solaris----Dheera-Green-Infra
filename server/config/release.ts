@@ -9,6 +9,7 @@ export function releaseCapabilities() {
   return {
     workspace,
     registration: workspace && (!productionLike || inviteRequired),
-    ...(inviteRequired && { inviteRequired: true })
+    ...(inviteRequired && { inviteRequired: true }),
+    ...(preview && workspace && { previewCommunityFixture: true })
   };
 }
