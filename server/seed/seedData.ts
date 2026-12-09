@@ -1,7 +1,7 @@
-import { CommunityProject } from '../models/CommunityProject';
-import { CommunityMember } from '../models/CommunityMember';
-import { logAuditEvent } from '../services/auditService';
-import { INITIAL_COMMUNITY } from '../../src/data/mockData';
+import { CommunityProject } from '../models/CommunityProject.js';
+import { CommunityMember } from '../models/CommunityMember.js';
+import { logAuditEvent } from '../services/auditService.js';
+import { INITIAL_COMMUNITY } from '../../src/data/mockData.js';
 
 /**
  * Idempotent database seeder for Solaris local development & testing.
