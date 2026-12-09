@@ -1,7 +1,5 @@
 import 'dotenv/config';
-import { createHash, randomUUID } from 'node:crypto';
-import mongoose from 'mongoose';
-import { Account } from './auth/models.js';
+import { randomUUID } from 'node:crypto';
 import express, { type ErrorRequestHandler } from 'express';
 import { requireSession, requireRole, limitAccountOperation } from './auth/access.js';
 import { authRouter } from './auth/routes.js';
@@ -79,37 +77,10 @@ app.get('/api/health', (_req, res) => {
     : 'disabled';
   res.json({ status: 'ok', database: { status: databaseStatus } });
 });
-app.get('/api/ready', async (req, res) => {
+app.get('/api/ready', async (_req, res) => {
   const diagnostic = process.env.VERCEL_ENV === 'production' && process.env.SOLARIS_PROBE_PRODUCTION_DATABASE === '1';
   if (!releaseCapabilities().workspace && !diagnostic) return res.json({ status: 'ready', database: { status: 'disabled' } });
   if (!(await checkDbReadiness(res.locals.requestId))) return databaseUnavailable(res);
-  const fixture = req.query.fixture;
-  const database = mongoose.connection.name;
-  // Temporary diagnostics for the isolated Preview fixture. The HTTP response stays generic.
-  if (process.env.VERCEL_ENV === 'preview' && database?.endsWith('_preview')
-    && typeof fixture === 'string' && /^[a-f0-9]{12}$/.test(fixture)) {
-    try {
-      const roles = ['admin', 'employee'];
-      const emails = roles.map(role => `solaris-preview-${fixture}-${role}@example.test`);
-      const found = await Account.find({ email: { $in: emails } })
-        .select('email role updatedAt +passwordHash').maxTimeMS(1500).lean();
-      const options = mongoose.connection.getClient().options;
-      const endpoint = options.srvHost ?? options.hosts.map(host => host.toString()).sort().join(',');
-      const databaseFingerprint = createHash('sha256').update(endpoint + '/' + database).digest('hex').slice(0, 16);
-      console.info(JSON.stringify({
-        event: 'preview_staff_fixture_probe', requestId: res.locals.requestId, databaseFingerprint,
-        accounts: roles.map((role, index) => {
-          const account = found.find(item => item.email === emails[index]);
-          const [salt, digest] = account?.passwordHash?.split(':') ?? [];
-          return { role, exists: Boolean(account), roleMatches: account?.role === role,
-            supportedHash: /^[a-f0-9]{32}$/.test(salt ?? '') && /^[a-f0-9]{128}$/.test(digest ?? ''),
-            updatedAt: account?.updatedAt };
-        })
-      }));
-    } catch {
-      console.warn(JSON.stringify({ event: 'preview_staff_fixture_probe_unavailable', requestId: res.locals.requestId }));
-    }
-  }
   res.json({ status: 'ready' });
 });
 
