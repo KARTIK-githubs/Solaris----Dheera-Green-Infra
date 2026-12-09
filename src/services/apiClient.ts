@@ -14,6 +14,7 @@ export interface ReleaseCapabilities {
   workspace: boolean;
   registration: boolean;
   inviteRequired?: boolean;
+  previewCommunityFixture?: boolean;
 }
 
 export interface ApiResponse<T = any> {
@@ -169,6 +170,7 @@ export const apiClient = {
   getSolarResource: (latitude: string, longitude: string) =>
     request<SolarResource>('/solar-resource?' + new URLSearchParams({ latitude, longitude })),
   getCommunity: () => request('/community'),
+  createPreviewCommunity: () => request('/community/preview-fixture', 'POST'),
   updateMemberStatus: (memberId: string, status: string) =>
     request(`/community/members/${encodeURIComponent(memberId)}/status`, 'PATCH', { status }),
   solveOptimisation: (params: OptimisationParams) => request('/optimiser/solve', 'POST', params),
