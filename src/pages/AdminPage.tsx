@@ -135,6 +135,18 @@ export const AdminPage: React.FC = () => {
     return matchesCategory && matchesSearch;
   });
 
+  const [seedingRoster, setSeedingRoster] = useState(false);
+  async function createPreviewCommunity() {
+    setSeedingRoster(true);
+    setActionSuccessNotice(null);
+    setActionErrorNotice(null);
+    const result = await apiClient.createPreviewCommunity();
+    if (!result.success) setActionErrorNotice(result.error ?? 'Could not set up the fictional Preview roster.');
+    else if (await refreshCommunity()) setActionSuccessNotice('Fictional Preview roster loaded.');
+    else setActionErrorNotice('The fixture was saved, but the workspace could not refresh the roster.');
+    setSeedingRoster(false);
+  }
+
   const [invite, setInvite] = useState<{ code: string; expiresAt: string }>();
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteError, setInviteError] = useState('');
@@ -441,9 +453,19 @@ export const AdminPage: React.FC = () => {
             </div>
 
             <span className="text-xs font-mono text-[#717976]">
-              {community.members?.length || 20} Synthetic Units Registered
+              {community.members.length} Synthetic Units Registered
             </span>
           </div>
+
+          {capabilities.previewCommunityFixture && community.members.length === 0 && (
+            <div className="space-y-2">
+              <p>Set up the fictional Gulmohar Enclave roster. Participants, account identifiers and balances are made up.</p>
+              <button type="button" className="sol-button sol-button-outline" disabled={seedingRoster}
+                onClick={() => void createPreviewCommunity()}>
+                {seedingRoster ? 'Loading fixture…' : 'Load fictional Preview roster'}
+              </button>
+            </div>
+          )}
 
           {/* Roster Table */}
           <div className="sol-table-scroll" tabIndex={0} role="region" aria-label="Community roster administration">
