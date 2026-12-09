@@ -363,7 +363,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const revision = sessionRevision.current;
     const availability = await apiClient.getCapabilities();
     const workspace = availability.success === true && availability.data?.workspace === true;
-    setCapabilities({ workspace, registration: workspace && availability.data?.registration === true, inviteRequired: availability.data?.inviteRequired === true });
+    setCapabilities({
+      workspace,
+      registration: workspace && availability.data?.registration === true,
+      inviteRequired: availability.data?.inviteRequired === true,
+      previewCommunityFixture: availability.data?.previewCommunityFixture === true
+    });
     if (!workspace) {
       restoreInFlight.current = false;
       if (revision === sessionRevision.current) applyAuthSession(null);
