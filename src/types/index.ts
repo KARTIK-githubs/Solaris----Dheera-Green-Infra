@@ -217,3 +217,11 @@ export interface AuditLogItem {
   category: 'regulatory' | 'financial' | 'consent' | 'system';
 }
 
+
+export type PlanningPreferences = {
+  discom: 'BRPL' | 'BYPL' | 'TPDDL';
+  monthlyBillInr: number;
+  housingType: 'Apartment' | 'Independent' | 'MSME';
+  terraceAccess: 'Shared' | 'Private';
+  primaryGoal: 'vnm' | 'capex' | 'resco';
+};
