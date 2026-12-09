@@ -94,6 +94,25 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTa
   useEffect(() => onValidationChange(inputError), [inputError, onValidationChange]);
   useEffect(() => onResourceValidationChange(irradiationError), [irradiationError, onResourceValidationChange]);
 
+  function exportConfiguredEstimate() {
+    if (!model) return;
+    const { projection, ...summary } = model;
+    const rows = [
+      ['Dheera Green Infra - Solaris configured planning estimate'],
+      ['Irradiation source', resource ? 'NASA POWER horizontal climatology' : 'Manual assumption'],
+      [], ['Input', 'Value'], ...Object.entries(currentInputs),
+      [], ['Estimate', 'Value'], ...Object.entries(summary),
+      [], ['Year', 'Generation kWh', 'Savings INR', 'Maintenance INR', 'Debt INR', 'Net INR', 'Cumulative INR'],
+      ...projection.map(row => [row.year, row.generationKwh, row.savingsInr, row.maintenanceInr, row.debtInr, row.netInr, row.cumulativeInr])
+    ];
+    const url = URL.createObjectURL(new Blob([rows.map(row => row.join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'Dheera_Green_Solaris_configured_estimate.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   async function explain(staffDraft: boolean) {
     setAdvisoryLoading(true);
     setAdvisory(undefined);
@@ -192,6 +211,7 @@ export function RooftopScenario({ monthlyKwh, roofSqFt, loadLimitKw, confirmedTa
           {advisoryLoading && <p role="status">Preparing an explanation…</p>}
           {advisory?.key === advisoryKey && <p role="status" className="whitespace-pre-wrap rounded bg-white p-3">{advisory.reply}</p>}
         </div>}
+        <button type="button" className="sol-button sol-button-outline" onClick={exportConfiguredEstimate}>Download configured estimate (CSV)</button>
         <CashFlowChart data={model.projection} />
         <div className="sol-table-scroll" tabIndex={0} role="region" aria-label="Annual cash flow data">
           <table className="w-full whitespace-nowrap text-left text-xs">

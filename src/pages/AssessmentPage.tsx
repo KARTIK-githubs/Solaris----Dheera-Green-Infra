@@ -633,7 +633,7 @@ export const AssessmentPage: React.FC = () => {
       </details>
 
       {/* Navigation & Action Footer Deck */}
-      {capabilities.workspace && <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+      <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
         <button
           type="button"
           onClick={() => navigateTo('/regulations')}
@@ -649,9 +649,9 @@ export const AssessmentPage: React.FC = () => {
           className="w-full sm:w-auto px-5 h-11 bg-white hover:bg-[#F4F5F0] text-[#1A2421] border border-[#CBD2CA] rounded font-headline text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
         >
           <span className="text-[18px] text-[#0F2D24]"><Download size={18} className="inline-block shrink-0 align-text-bottom" aria-hidden="true" /></span>
-          <span>Download Feasibility Dossier (.PDF)</span>
+          <span>Open planning dossier</span>
         </button>
-      </div>}
+      </div>
 
       </section>
 

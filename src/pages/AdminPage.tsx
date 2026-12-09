@@ -20,7 +20,7 @@ interface AuditItem {
 }
 
 export const AdminPage: React.FC = () => {
-  const { community, updateMemberStatus, refreshCommunity } = useApp();
+  const { community, updateMemberStatus, refreshCommunity, capabilities } = useApp();
   
   const [activeTab, setActiveTab] = useState<'audit' | 'health' | 'roster' | 'tests'>('audit');
   
@@ -135,8 +135,33 @@ export const AdminPage: React.FC = () => {
     return matchesCategory && matchesSearch;
   });
 
+  const [invite, setInvite] = useState<{ code: string; expiresAt: string }>();
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteError, setInviteError] = useState('');
+  async function issueInvite(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get('email') ?? '');
+    setInviteBusy(true);
+    setInvite(undefined);
+    setInviteError('');
+    const response = await apiClient.issueCustomerInvite(email);
+    setInviteBusy(false);
+    if (response.success && response.data) setInvite(response.data);
+    else setInviteError(response.error ?? 'Could not issue the invitation.');
+  }
+
   return (
     <div className="flex flex-col w-full pb-16 max-w-5xl mx-auto px-4 space-y-6 animate-in fade-in">
+      {capabilities.inviteRequired && <details className="sol-panel space-y-2">
+        <summary className="cursor-pointer font-semibold">Customer invitations</summary>
+        <p>Send the recipient their single-use code through a trusted channel. The code expires in 24 hours.</p>
+        <form onSubmit={issueInvite} className="space-y-2">
+          <label>Customer email<input name="email" type="email" className="sol-field" required maxLength={254} /></label>
+          <button className="sol-button sol-button-primary" disabled={inviteBusy}>Generate invitation</button>
+        </form>
+        {inviteError && <p role="alert">{inviteError}</p>}
+        {invite && <p role="status">Code <output className="break-all font-mono">{invite.code}</output>. Expires {new Date(invite.expiresAt).toLocaleString()}.</p>}
+      </details>}
       
       <header className="sol-assessment-heading">
         <p className="sol-kicker"><span /> Administration</p>
